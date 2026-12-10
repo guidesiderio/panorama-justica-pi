@@ -1,6 +1,6 @@
-# Atualização mensal: coleta no DataJud (atualização + avanço da coleta-base), transformação,
-# novos JSON do painel e deploy na Vercel. A bronze e os checkpoints ficam entre uma execução
-# e outra como asset do release `dados-bronze` (fora do git). Ver "Atualização mensal" no README.
+# Atualização mensal: sorteia de novo a amostra aleatória no DataJud (mesma semente),
+# transforma, gera os JSON do painel e publica na Vercel. Não guarda estado entre execuções:
+# com a mesma semente, quem não mudou no índice continua na amostra. Ver o README.
 name: Atualização mensal
 
 on:
@@ -8,12 +8,9 @@ on:
     - cron: "0 9 5 * *" # dia 5 de cada mês, 06:00 em Teresina
   workflow_dispatch:
     inputs:
-      novos:
-        description: "Máximo de documentos da coleta de atualização por tribunal"
+      amostra:
+        description: "Tamanho da amostra aleatória por tribunal"
         default: "50000"
-      novos_base:
-        description: "Máximo de documentos para avançar a coleta-base por tribunal"
-        default: "20000"
       forcar_deploy:
         description: "Publicar na Vercel mesmo sem mudança nos agregados"
         type: boolean
@@ -27,25 +24,21 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  RELEASE_DADOS: dados-bronze
   TRIBUNAIS: tjpi,tjma,tjce
   AJUIZAMENTO_DESDE: "2015-01-01"
+  SEMENTE: "2026"
 
 jobs:
   atualizar:
     runs-on: ubuntu-latest
-    # O passo de coleta tem limite próprio, menor: estourar o limite de um passo conta como
-    # falha (e o passo que guarda a bronze ainda roda); estourar o do job cancela tudo.
-    timeout-minutes: 240
+    timeout-minutes: 180
     env:
-      GH_TOKEN: ${{ github.token }}
       # Vazio = o pipeline usa a chave publicada na wiki do CNJ.
       DATAJUD_API_KEY: ${{ secrets.DATAJUD_API_KEY }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
-      NOVOS: ${{ inputs.novos || '50000' }}
-      NOVOS_BASE: ${{ inputs.novos_base || '20000' }}
+      AMOSTRA: ${{ inputs.amostra || '50000' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -78,83 +71,23 @@ jobs:
             exit "$codigo"
           fi
 
-      - name: Baixar bronze e checkpoints da execução anterior
-        id: baixar
-        if: steps.chave.outputs.ok == 'true'
-        run: |
-          # Só HTTP 404 quer dizer "primeira coleta". Qualquer outra falha encerra o job, para
-          # não recomeçar do zero e depois sobrescrever a bronze guardada.
-          if release=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_DADOS" 2>erro.txt); then
-            asset=$(echo "$release" | jq -r '[.assets[] | select(.name | endswith(".tar"))]
-              | sort_by(.created_at) | last | .name // empty')
-            if [ -z "$asset" ]; then
-              echo "::error::O release $RELEASE_DADOS existe, mas não tem arquivo .tar."
-              exit 1
-            fi
-            gh release download "$RELEASE_DADOS" --pattern "$asset"
-            tar -xf "$asset"
-            rm "$asset"
-            du -sh data
-          elif grep -q "HTTP 404" erro.txt; then
-            echo "Release $RELEASE_DADOS não existe: primeira coleta."
-          else
-            cat erro.txt
-            exit 1
-          fi
-
-      - name: Coletar
+      - name: Coletar a amostra
         id: coletar
         if: steps.chave.outputs.ok == 'true'
-        timeout-minutes: 200
+        timeout-minutes: 150
         run: |
           set -o pipefail
-          falhou=0
-          # 1) Atualização: o que o DataJud indexou desde a execução anterior (na primeira
-          #    vez, nos últimos 31 dias). 2) Avanço da coleta-base, do mais antigo para o
-          #    mais novo; quando ela termina, este comando não faz nada.
+          # Amostra aleatória simples dos processos ajuizados desde AJUIZAMENTO_DESDE: a
+          # ordem é o random_score do Elasticsearch com a SEMENTE fixa, e ficam os AMOSTRA
+          # primeiros. Processos que mudaram no índice desde o mês passado ganham nota nova
+          # (e podem entrar ou sair); a amostra continua aleatória.
           uv run panorama coletar --tribunais "$TRIBUNAIS" --de "$AJUIZAMENTO_DESDE" \
-            --atualizacao --novos "$NOVOS" | tee coleta.txt || falhou=1
-          uv run panorama coletar --tribunais "$TRIBUNAIS" --de "$AJUIZAMENTO_DESDE" \
-            --novos "$NOVOS_BASE" | tee -a coleta.txt || falhou=1
+            --aleatoria "$SEMENTE" --max "$AMOSTRA" --recomecar | tee coleta.txt
           {
             echo "### Coleta"
             echo
             sed 's/^/- /' coleta.txt
           } >> "$GITHUB_STEP_SUMMARY"
-          exit "$falhou"
-
-      - name: Guardar bronze e checkpoints no release
-        # Roda mesmo se a coleta falhar no meio (o progresso gravado não se perde), mas só
-        # se a bronze anterior foi baixada inteira.
-        if: ${{ !cancelled() && steps.baixar.outcome == 'success' }}
-        run: |
-          if [ ! -d data/bronze ]; then
-            echo "Nada coletado ainda."
-            exit 0
-          fi
-          novo="dados-bronze-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tar"
-          tar -cf "$novo" data/bronze data/checkpoints
-          tamanho=$(stat -c %s "$novo")
-          echo "Arquivo com $((tamanho / 1048576)) MiB"
-          if [ "$tamanho" -gt 2000000000 ]; then
-            echo "::error::A bronze passou de 2 GB, o limite de um asset de release."
-            exit 1
-          fi
-          if ! gh release view "$RELEASE_DADOS" > /dev/null; then
-            gh release create "$RELEASE_DADOS" --latest=false \
-              --title "Dados da camada bronze" \
-              --notes "Bronze (Parquet) e checkpoints da coleta, usados pela atualização mensal. Gerado pelo workflow; não editar à mão."
-          fi
-          # Sobe o arquivo novo antes de apagar os antigos: uma falha no upload não deixa o
-          # release vazio.
-          gh release upload "$RELEASE_DADOS" "$novo"
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_DADOS" \
-            --jq '.assets[] | select(.name | endswith(".tar")) | .name' |
-            while read -r antigo; do
-              if [ "$antigo" != "$novo" ]; then
-                gh release delete-asset "$RELEASE_DADOS" "$antigo" --yes
-              fi
-            done
 
       - name: Transformar e exportar
         if: steps.coletar.outcome == 'success'
@@ -168,8 +101,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # Só o meta.json mudar (contagem de documentos da coleta, que inclui as cópias
-          # repetidas do recuo do cursor) não justifica commit nem deploy.
+          # Só o meta.json mudar (data de geração e de coleta) não justifica commit nem deploy.
           if git diff --quiet -- web/public/dados ':(exclude)web/public/dados/meta.json' &&
             [ -z "$(git ls-files --others --exclude-standard web/public/dados)" ]; then
             git checkout -- web/public/dados

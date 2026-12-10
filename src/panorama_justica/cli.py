@@ -71,8 +71,9 @@ def cmd_coletar(args: argparse.Namespace, caminhos: Caminhos) -> int:
                     atualizacao=args.atualizacao,
                     indexados_desde=args.indexados_desde,
                     recomecar=args.recomecar,
+                    semente=args.aleatoria,
                 )
-            except ErroDatajud as exc:
+            except (ErroDatajud, ValueError) as exc:
                 log.error("%s: coleta interrompida: %s", tribunal, exc)
                 codigo = 1
                 continue
@@ -198,6 +199,13 @@ def criar_parser() -> argparse.ArgumentParser:
         "--indexados-desde",
         type=_data,
         help="início da primeira atualização (padrão: 31 dias atrás), AAAA-MM-DD",
+    )
+    col.add_argument(
+        "--aleatoria",
+        type=int,
+        metavar="SEMENTE",
+        help="amostra aleatória reprodutível: ordena por random_score com esta semente "
+        "(use com --max) em vez de @timestamp",
     )
     col.add_argument("--tamanho-pagina", type=int, default=1_000)
     col.add_argument("--intervalo", type=float, default=1.0, help="segundos entre requisições")

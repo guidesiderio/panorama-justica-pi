@@ -30,6 +30,50 @@ JANELA_PRIMEIRA_ATUALIZACAO = timedelta(days=31)
 RECUO_REABERTURA_MS = 60 * 60 * 1000
 
 
+# `dataAjuizamento` é um campo de data no índice, mas os tribunais mandam o texto compacto
+# AAAAMMDDhhmmss, que o Elasticsearch lê como epoch em milissegundos (20150101000000 ms cai no
+# ano 2608). Um `range` com "2015-01-01" deixa passar tudo. Por isso o filtro tem dois ramos,
+# sem sobreposição: valores abaixo deste limite (ano 2286) são datas ISO de verdade; acima
+# dele, o número AAAAMMDDhhmmss (ano >= 1000) comparado como número.
+LIMITE_DATA_ISO_MS = 10**13
+# Ordem da amostra aleatória: `random_score` com semente e o desempate por `@timestamp`.
+ORDENACAO_ALEATORIA: list[dict[str, Any]] = [
+    {"_score": {"order": "desc"}},
+    {"@timestamp": {"order": "asc"}},
+]
+
+
+def _millis_utc(dia: date, *, fim_do_dia: bool = False) -> int:
+    instante = datetime(dia.year, dia.month, dia.day, tzinfo=UTC)
+    if fim_do_dia:
+        instante += timedelta(days=1) - timedelta(milliseconds=1)
+    return int(instante.timestamp() * 1000)
+
+
+def filtro_periodo(inicio: date | None, fim: date | None) -> dict[str, Any]:
+    """Filtro de ajuizamento (inclusivo) que vale para datas compactas e ISO no índice."""
+    compacta: dict[str, Any] = {"format": "epoch_millis"}
+    compacta["gte"] = int(inicio.strftime("%Y%m%d000000")) if inicio else LIMITE_DATA_ISO_MS
+    if fim:
+        compacta["lte"] = int(fim.strftime("%Y%m%d235959"))
+    iso: dict[str, Any] = {"format": "epoch_millis"}
+    if inicio:
+        iso["gte"] = _millis_utc(inicio)
+    if fim:
+        iso["lte"] = _millis_utc(fim, fim_do_dia=True)
+    else:
+        iso["lt"] = LIMITE_DATA_ISO_MS
+    return {
+        "bool": {
+            "should": [
+                {"range": {"dataAjuizamento": compacta}},
+                {"range": {"dataAjuizamento": iso}},
+            ],
+            "minimum_should_match": 1,
+        }
+    }
+
+
 def montar_consulta(
     *,
     tamanho: int,
@@ -37,35 +81,38 @@ def montar_consulta(
     fim: date | None = None,
     search_after: list[Any] | None = None,
     contar_total: bool = False,
-    ordenacao: list[dict[str, Any]] | None = None,
+    semente: int | None = None,
 ) -> dict[str, Any]:
     """Monta o corpo Elasticsearch DSL de uma página.
 
-    O filtro de período usa ``dataAjuizamento`` com ``gte``/``lte`` inclusivos.
-    A ordenação por ``@timestamp`` é a indicada pela wiki do CNJ para paginar com
-    ``search_after``.
+    O filtro de período usa ``dataAjuizamento`` com limites inclusivos (ver
+    ``filtro_periodo``). Sem ``semente``, a ordem é por ``@timestamp``, como indica a
+    wiki do CNJ. Com ``semente``, cada documento recebe uma nota aleatória reprodutível
+    (``random_score``) e a ordem é por ela: os N primeiros formam uma amostra aleatória
+    simples do recorte.
     """
     if not 1 <= tamanho <= TAMANHO_MAXIMO_PAGINA:
         raise ValueError(f"tamanho deve estar entre 1 e {TAMANHO_MAXIMO_PAGINA}")
     if inicio and fim and inicio > fim:
         raise ValueError("inicio posterior a fim")
 
-    faixa: dict[str, Any] = {}
-    if inicio:
-        faixa["gte"] = inicio.isoformat()
-    if fim:
-        faixa["lte"] = fim.isoformat()
-    if faixa:
-        faixa["format"] = "yyyy-MM-dd"
-        consulta: dict[str, Any] = {"bool": {"filter": [{"range": {"dataAjuizamento": faixa}}]}}
+    consulta: dict[str, Any]
+    if inicio or fim:
+        consulta = {"bool": {"filter": [filtro_periodo(inicio, fim)]}}
     else:
         consulta = {"match_all": {}}
+    ordenacao = ORDENACAO_PADRAO
+    if semente is not None:
+        consulta = {
+            "function_score": {
+                "query": consulta,
+                "random_score": {"seed": semente, "field": "_seq_no"},
+                "boost_mode": "replace",
+            }
+        }
+        ordenacao = ORDENACAO_ALEATORIA
 
-    corpo: dict[str, Any] = {
-        "size": tamanho,
-        "query": consulta,
-        "sort": ordenacao or ORDENACAO_PADRAO,
-    }
+    corpo: dict[str, Any] = {"size": tamanho, "query": consulta, "sort": ordenacao}
     if contar_total:
         corpo["track_total_hits"] = True
     if search_after is not None:
@@ -104,13 +151,20 @@ class Checkpoint:
 
 
 def identificar_coleta(
-    tribunal: str, inicio: date | None, fim: date | None, *, atualizacao: bool = False
+    tribunal: str,
+    inicio: date | None,
+    fim: date | None,
+    *,
+    atualizacao: bool = False,
+    semente: int | None = None,
 ) -> str:
     """Nome estável da coleta, usado no checkpoint e nos arquivos da bronze."""
     partes = [tribunal.lower(), inicio.isoformat() if inicio else "inicio"]
     partes.append(fim.isoformat() if fim else "fim")
     if atualizacao:
         partes.append(SUFIXO_ATUALIZACAO)
+    if semente is not None:
+        partes.append(f"aleatoria{semente}")
     return re.sub(r"[^a-z0-9_-]", "", "_".join(partes))
 
 
@@ -166,6 +220,7 @@ def coletar(
     indexados_desde: date | None = None,
     hoje: date | None = None,
     recomecar: bool = False,
+    semente: int | None = None,
 ) -> ResultadoColeta:
     """Percorre as páginas de um tribunal e grava a bronze, retomando do checkpoint.
 
@@ -184,10 +239,15 @@ def coletar(
       versão mais recente de cada um. Quando essa coleta já está concluída, ela é
       reaberta e o cursor recua ``RECUO_REABERTURA_MS`` para não perder empates de
       ``@timestamp`` (as cópias repetidas contam no limite e somem na silver).
+    - ``semente`` troca a ordem por ``@timestamp`` por uma ordem aleatória reprodutível
+      (coleta ``..._aleatoria<semente>``): com ``max_documentos``, o resultado é uma
+      amostra aleatória simples do recorte. Não combina com ``atualizacao``.
     """
     if novos is not None and novos <= 0:
         raise ValueError("novos deve ser positivo")
-    coleta_id = identificar_coleta(tribunal, inicio, fim, atualizacao=atualizacao)
+    if atualizacao and semente is not None:
+        raise ValueError("a amostra aleatória não combina com a coleta de atualização")
+    coleta_id = identificar_coleta(tribunal, inicio, fim, atualizacao=atualizacao, semente=semente)
     caminho_ckpt = dir_checkpoints / f"{coleta_id}.json"
     ckpt = None if recomecar else Checkpoint.carregar(caminho_ckpt)
     if ckpt is None:
@@ -236,6 +296,7 @@ def coletar(
             fim=fim,
             search_after=ckpt.search_after,
             contar_total=paginas_nesta_execucao == 0,
+            semente=semente,
         )
         resposta = cliente.buscar(tribunal, corpo)
         bloco = resposta.get("hits") or {}

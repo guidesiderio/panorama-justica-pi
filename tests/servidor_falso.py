@@ -1,11 +1,16 @@
 """Servidor falso que imita o `_search` do DataJud para testes sem rede.
 
 Implementa só o que o coletor usa: filtro `range` em `dataAjuizamento`, ordenação
-por `@timestamp`, `size`, `search_after` e `track_total_hits`.
+por `@timestamp` ou por `random_score`, `size`, `search_after` e `track_total_hits`.
+
+Imita um detalhe do índice real: `dataAjuizamento` é um campo de data, e o texto compacto
+AAAAMMDDhhmmss vira epoch em milissegundos (o número em si), enquanto o texto ISO vira a data
+que representa. O `range` compara esses valores, como o Elasticsearch.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -71,6 +76,49 @@ def _millis(texto: str) -> int:
     return int(data.timestamp() * 1000)
 
 
+def valor_indexado(texto: str | None) -> int | None:
+    """Valor de `dataAjuizamento` como o Elasticsearch guarda (millis)."""
+    if not texto:
+        return None
+    if texto.isdigit():
+        return int(texto)
+    data = interpretar_data(texto)
+    return None if data is None else int(data.timestamp() * 1000)
+
+
+def nota_aleatoria(semente: int, doc_id: str) -> float:
+    """Imita o `random_score`: nota em [0, 1) que só depende da semente e do documento."""
+    resumo = hashlib.sha256(f"{semente}:{doc_id}".encode()).digest()
+    return int.from_bytes(resumo[:6], "big") / 2**48
+
+
+def _casa(consulta: dict[str, Any], doc: dict[str, Any]) -> bool:
+    if "match_all" in consulta:
+        return True
+    if "bool" in consulta:
+        b = consulta["bool"]
+        if not all(_casa(c, doc) for c in b.get("filter", [])):
+            return False
+        should = b.get("should", [])
+        minimo = b.get("minimum_should_match", 1 if should else 0)
+        return sum(_casa(c, doc) for c in should) >= minimo
+    if "range" in consulta:
+        ((campo, faixa),) = consulta["range"].items()
+        assert campo == "dataAjuizamento"
+        assert faixa.get("format") == "epoch_millis", "limites devem ser numéricos"
+        valor = valor_indexado(doc.get(campo))
+        if valor is None:
+            return False
+        limites = {
+            "gte": lambda v, x: v >= x,
+            "gt": lambda v, x: v > x,
+            "lte": lambda v, x: v <= x,
+            "lt": lambda v, x: v < x,
+        }
+        return all(f(valor, faixa[k]) for k, f in limites.items() if k in faixa)
+    raise AssertionError(f"consulta não suportada: {consulta}")
+
+
 class ServidorFalso:
     """Responde consultas a partir de uma lista de documentos em memória."""
 
@@ -89,19 +137,36 @@ class ServidorFalso:
             return httpx.Response(self.falhas.pop(0), json={"error": "falha simulada"})
         corpo = json.loads(request.content)
         self.consultas.append(corpo)
-        docs = self._filtrar(corpo.get("query", {}))
+        consulta = corpo.get("query", {})
+        semente = None
+        if "function_score" in consulta:
+            semente = consulta["function_score"]["random_score"]["seed"]
+            consulta = consulta["function_score"]["query"]
+        docs = self._filtrar(consulta)
         total = len(docs)
+
+        def chave(d: dict[str, Any]) -> list[Any]:
+            if semente is None:
+                return [_millis(d["@timestamp"])]
+            return [nota_aleatoria(semente, d["id"]), _millis(d["@timestamp"])]
+
+        def ordem(d: dict[str, Any]) -> tuple[Any, ...]:
+            k = chave(d)
+            return (k[0],) if semente is None else (-k[0], k[1])
+
+        docs.sort(key=ordem)
         depois = corpo.get("search_after")
         if depois is not None:
-            docs = [d for d in docs if _millis(d["@timestamp"]) > depois[0]]
+            referencia = (depois[0],) if semente is None else (-depois[0], depois[1])
+            docs = [d for d in docs if ordem(d) > referencia]
         pagina = docs[: corpo.get("size", 10)]
         hits = [
             {
                 "_index": "api_publica_falso",
                 "_id": d["id"],
-                "_score": None,
+                "_score": None if semente is None else chave(d)[0],
                 "_source": d,
-                "sort": [_millis(d["@timestamp"])],
+                "sort": chave(d),
             }
             for d in pagina
         ]
@@ -113,14 +178,4 @@ class ServidorFalso:
         return httpx.Response(200, json={"took": 1, "timed_out": False, "hits": bloco})
 
     def _filtrar(self, consulta: dict[str, Any]) -> list[dict[str, Any]]:
-        if "match_all" in consulta:
-            return list(self.documentos)
-        faixa = consulta["bool"]["filter"][0]["range"]["dataAjuizamento"]
-        gte = date.fromisoformat(faixa["gte"]) if "gte" in faixa else date.min
-        lte = date.fromisoformat(faixa["lte"]) if "lte" in faixa else date.max
-        filtrados = []
-        for d in self.documentos:
-            data = interpretar_data(d.get("dataAjuizamento"))
-            if data is not None and gte <= data.date() <= lte:
-                filtrados.append(d)
-        return filtrados
+        return [d for d in self.documentos if _casa(consulta, d)]

@@ -4,11 +4,18 @@ from datetime import date
 import httpx
 import pyarrow.parquet as pq
 import pytest
-from servidor_falso import ServidorFalso, documento
+from servidor_falso import ServidorFalso, documento, nota_aleatoria
 from servidor_falso import _millis as _ms
 
 from panorama_justica.cliente import ClienteDatajud, ErroDatajud
-from panorama_justica.coleta import Checkpoint, coletar, identificar_coleta, montar_consulta
+from panorama_justica.coleta import (
+    LIMITE_DATA_ISO_MS,
+    Checkpoint,
+    coletar,
+    filtro_periodo,
+    identificar_coleta,
+    montar_consulta,
+)
 
 
 def cliente_para(servidor: ServidorFalso) -> ClienteDatajud:
@@ -38,12 +45,28 @@ def test_montar_consulta_com_periodo_e_search_after():
             "bool": {
                 "filter": [
                     {
-                        "range": {
-                            "dataAjuizamento": {
-                                "gte": "2015-01-01",
-                                "lte": "2015-12-31",
-                                "format": "yyyy-MM-dd",
-                            }
+                        "bool": {
+                            "should": [
+                                {
+                                    "range": {
+                                        "dataAjuizamento": {
+                                            "format": "epoch_millis",
+                                            "gte": 20150101000000,
+                                            "lte": 20151231235959,
+                                        }
+                                    }
+                                },
+                                {
+                                    "range": {
+                                        "dataAjuizamento": {
+                                            "format": "epoch_millis",
+                                            "gte": 1420070400000,
+                                            "lte": 1451606399999,
+                                        }
+                                    }
+                                },
+                            ],
+                            "minimum_should_match": 1,
                         }
                     }
                 ]
@@ -52,6 +75,35 @@ def test_montar_consulta_com_periodo_e_search_after():
         "sort": [{"@timestamp": {"order": "asc"}}],
         "search_after": [123],
     }
+
+
+def test_filtro_periodo_sem_fim_nao_mistura_datas_iso_e_compactas():
+    # Sem fim, o ramo ISO precisa de teto: senão todo valor compacto (>= 10^13) passaria.
+    ramos = filtro_periodo(date(2015, 1, 1), None)["bool"]["should"]
+    compacta, iso = (r["range"]["dataAjuizamento"] for r in ramos)
+    assert compacta == {"format": "epoch_millis", "gte": 20150101000000}
+    assert iso == {"format": "epoch_millis", "gte": 1420070400000, "lt": LIMITE_DATA_ISO_MS}
+    # Sem início, o ramo compacto começa no limite, para não pegar datas ISO.
+    compacta, iso = (
+        r["range"]["dataAjuizamento"]
+        for r in filtro_periodo(None, date(2014, 12, 31))["bool"]["should"]
+    )
+    assert compacta["gte"] == LIMITE_DATA_ISO_MS
+    assert compacta["lte"] == 20141231235959
+    assert iso == {"format": "epoch_millis", "lte": 1420070399999}
+
+
+def test_montar_consulta_aleatoria():
+    corpo = montar_consulta(tamanho=10, semente=7, search_after=[0.5, 123])
+    assert corpo["query"] == {
+        "function_score": {
+            "query": {"match_all": {}},
+            "random_score": {"seed": 7, "field": "_seq_no"},
+            "boost_mode": "replace",
+        }
+    }
+    assert corpo["sort"] == [{"_score": {"order": "desc"}}, {"@timestamp": {"order": "asc"}}]
+    assert corpo["search_after"] == [0.5, 123]
 
 
 def test_montar_consulta_sem_periodo_e_validacoes():
@@ -70,6 +122,64 @@ def test_montar_consulta_sem_periodo_e_validacoes():
 def test_identificar_coleta():
     assert identificar_coleta("TJPI", date(2015, 1, 1), None) == "tjpi_2015-01-01_fim"
     assert identificar_coleta("tjma", None, None) == "tjma_inicio_fim"
+    assert (
+        identificar_coleta("tjce", date(2015, 1, 1), None, semente=2026)
+        == "tjce_2015-01-01_fim_aleatoria2026"
+    )
+
+
+def test_filtro_de_periodo_com_data_compacta_como_no_indice_real(tmp_path):
+    # No DataJud real, "20140105000000" é indexado como epoch em ms (ano 2608): um range com
+    # "2015-01-01" deixaria passar. O servidor falso imita isso.
+    docs = [documento(i, ajuizamento=f"{2013 + i}0105000000") for i in range(6)]
+    resultado = coletar(
+        cliente_para(ServidorFalso(docs)),
+        "tjpi",
+        destino_bronze=tmp_path / "bronze",
+        dir_checkpoints=tmp_path / "ckpt",
+        inicio=date(2015, 1, 1),
+        fim=date(2017, 12, 31),
+        tamanho_pagina=100,
+    )
+    _, linhas = ler_bronze(tmp_path / "bronze")
+    assert resultado.coletados == 3
+    assert sorted(linha["data_ajuizamento"][:4] for linha in linhas) == ["2015", "2016", "2017"]
+
+
+def test_amostra_aleatoria_pagina_sem_repetir_e_retoma(tmp_path):
+    docs = [documento(i) for i in range(40)]
+    args = dict(
+        destino_bronze=tmp_path / "bronze",
+        dir_checkpoints=tmp_path / "ckpt",
+        tamanho_pagina=7,
+        semente=2026,
+    )
+    servidor = ServidorFalso(docs)
+    parcial = coletar(cliente_para(servidor), "tjpi", max_documentos=15, **args)
+    assert parcial.coletados == 15 and not parcial.concluida
+    assert parcial.coleta_id == "tjpi_inicio_fim_aleatoria2026"
+    final = coletar(cliente_para(servidor), "tjpi", max_documentos=20, **args)
+    assert final.coletados == 20
+    _, linhas = ler_bronze(tmp_path / "bronze")
+    ids = [linha["id"] for linha in linhas]
+    assert len(set(ids)) == 20, "páginas não podem repetir documentos"
+    # Os 20 coletados são os 20 de maior nota, não os 20 primeiros por @timestamp.
+    esperados = sorted(docs, key=lambda d: -nota_aleatoria(2026, d["id"]))[:20]
+    assert set(ids) == {d["id"] for d in esperados}
+    assert set(ids) != {d["id"] for d in docs[:20]}
+    assert all(c["sort"][0] == {"_score": {"order": "desc"}} for c in servidor.consultas)
+
+
+def test_amostra_aleatoria_nao_combina_com_atualizacao(tmp_path):
+    with pytest.raises(ValueError):
+        coletar(
+            cliente_para(ServidorFalso([])),
+            "tjpi",
+            destino_bronze=tmp_path / "bronze",
+            dir_checkpoints=tmp_path / "ckpt",
+            atualizacao=True,
+            semente=1,
+        )
 
 
 def test_coleta_completa_pagina_e_particiona(tmp_path):
