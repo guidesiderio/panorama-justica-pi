@@ -2,6 +2,38 @@
 
 Entradas mais recentes no topo.
 
+## 2026-12-10 12:09 — sessão 2: atualização mensal, relatório da análise e revisão
+
+**Feito**
+- Retomei o trabalho não commitado de uma sessão interrompida (painel e deploy já estavam
+  commitados): modo incremental da coleta, `verificar-chave`, workflow mensal, `panorama
+  relatorio` e `docs/analise.md`. Um teste falhava porque o recuo do cursor tinha entrado
+  depois dele; corrigi e acrescentei testes para os auxiliares do cursor e para o
+  `gerado_em` da exportação.
+- Revisão por subagente achou 5 bugs e alguns detalhes, todos corrigidos:
+  - O incremental reabria a própria coleta-base. Com milhões de documentos e 50 mil por mês,
+    nenhum processo novo entraria por anos. Agora há uma coleta de atualização separada
+    (`--atualizacao`, cursor inicial 31 dias atrás ou `--indexados-desde`), e `--novos` só
+    avança a coleta-base.
+  - Workflow: só HTTP 404 no release conta como primeira coleta; o `tar` novo sobe antes de
+    apagar o antigo; `timeout-minutes` no passo de coleta; commit só se algum JSON além do
+    `meta.json` mudar; opção de forçar o deploy.
+  - Erro 401/403 não leva mais o corpo da resposta (que cita o id da chave) para o log.
+  - Pequenos: o cursor não recua de vez quando a reabertura vem vazia; `total_estimado`
+    renovado a cada execução; rótulos de grau e classe no relatório.
+- 96 testes, ruff e actionlint limpos; CI verde. Rodei o workflow mensal à mão: a chave foi
+  recusada e ele terminou verde, com aviso, como planejado.
+
+**Pela metade / bloqueado**
+- A chave pública do DataJud segue invalidada (verificado às 12:30; a wiki não mudou). Primeiro
+  passo com dados reais, coleta real e achados da análise dependem dela.
+- Extras: Neon sem `DATABASE_URL`; dbt adiado (ver DECISOES).
+
+**Próximo passo**
+- Quando a chave funcionar: `panorama amostra` e perfil real em `docs/dados.md`, coleta-base
+  local (`--max 50000` por tribunal) enviada ao release `dados-bronze`, `panorama relatorio`
+  e achados em `docs/analise.md` e no README.
+
 ## 2026-12-09 21:01 — sessão 1: pipeline Python até a exportação
 
 **Feito**

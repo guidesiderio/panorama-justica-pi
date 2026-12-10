@@ -8,8 +8,10 @@ Só o que depende dele, com passo a passo. Itens resolvidos saem daqui.
 publicada (na wiki do CNJ, a mesma repetida em sites de tribunais e projetos no GitHub) responde
 `HTTP 401 ... api key [p6Gc9YkBZuTDd2BzwPmv] has been invalidated`, em todos os tribunais.
 
-**Última verificação:** 2026-12-09 21:03 — a wiki ainda publica a mesma chave (em base64,
-`cDZHYzlZa0JadVREZDJCendQbXY6...`), que o servidor recusa.
+**Última verificação:** 2026-12-10 12:30 — a wiki ainda publica a mesma chave do `.env`
+(em base64, `cDZHYzlZa0JadVREZDJCendQbXY6...`), que o servidor recusa com HTTP 401. Uma
+busca na web não achou anúncio de chave nova. O workflow "Atualização mensal", rodado à mão
+em 2026-12-10, também deu 401 e terminou com aviso, sem mexer em nada.
 
 **Por que bloqueia:** sem ela não dá para fazer a coleta real (itens "primeiro passo", "coleta
 real", análise e painel com números reais). O código, os testes e a transformação seguem com

@@ -1,2 +1,2 @@
-EM_ANDAMENTO
-Pipeline Python pronto e testado até a exportação (com dados sintéticos, pois a chave do DataJud está invalidada); falta o painel, o deploy e a coleta real.
+REVISAR
+Tudo o que não depende da chave do DataJud está pronto (pipeline, painel publicado, atualização mensal e relatório); coleta real e achados esperam uma chave válida do CNJ.

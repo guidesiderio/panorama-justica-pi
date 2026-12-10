@@ -44,3 +44,4 @@ Python 3.12 + uv, `httpx` com retry e backoff, `pyarrow`/Parquet particionado po
 - Mais tribunais do Nordeste; série histórica mais longa.
 - Página por vara com indicadores.
 - Comparação com os números oficiais do Justiça em Números para validar a amostra.
+- Duração com análise de sobrevivência (Kaplan-Meier), tratando os pendentes como censurados.
