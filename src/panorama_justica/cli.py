@@ -1,0 +1,140 @@
+"""Linha de comando do pipeline: ``uv run panorama <comando>``."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import sys
+from datetime import date
+from pathlib import Path
+
+from panorama_justica.cliente import ClienteDatajud, ErroDatajud
+from panorama_justica.coleta import coletar, montar_consulta
+from panorama_justica.config import DIR_DADOS, TRIBUNAIS, Caminhos, obter_chave
+from panorama_justica.perfil import perfil_markdown, perfilar
+
+log = logging.getLogger("panorama")
+
+
+def _data(texto: str) -> date:
+    try:
+        return date.fromisoformat(texto)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"data inválida (use AAAA-MM-DD): {texto}") from exc
+
+
+def _tribunais(texto: str) -> list[str]:
+    siglas = [t.strip().lower() for t in texto.split(",") if t.strip()]
+    if not siglas:
+        raise argparse.ArgumentTypeError("informe ao menos um tribunal")
+    return siglas
+
+
+def cmd_amostra(args: argparse.Namespace, caminhos: Caminhos) -> int:
+    """Primeiro passo: busca N processos e salva o JSON bruto da resposta."""
+    with ClienteDatajud(obter_chave(), intervalo_minimo=args.intervalo) as cliente:
+        resposta = cliente.buscar(args.tribunal, montar_consulta(tamanho=args.n, contar_total=True))
+    caminhos.amostras.mkdir(parents=True, exist_ok=True)
+    saida = caminhos.amostras / f"{args.tribunal}_{args.n}.json"
+    saida.write_text(json.dumps(resposta, ensure_ascii=False, indent=2), encoding="utf-8")
+    hits = resposta.get("hits", {}).get("hits", [])
+    total = resposta.get("hits", {}).get("total", {})
+    print(f"{len(hits)} documentos salvos em {saida} (total no índice: {total})")
+    return 0
+
+
+def cmd_perfil(args: argparse.Namespace, _: Caminhos) -> int:
+    """Imprime em Markdown o perfil dos campos de uma amostra salva."""
+    resposta = json.loads(Path(args.arquivo).read_text(encoding="utf-8"))
+    documentos = [h["_source"] for h in resposta.get("hits", {}).get("hits", [])]
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
+    print(perfil_markdown(perfilar(documentos), len(documentos)))
+    return 0
+
+
+def cmd_coletar(args: argparse.Namespace, caminhos: Caminhos) -> int:
+    """Coleta paginada com checkpoint, um tribunal por vez."""
+    codigo = 0
+    with ClienteDatajud(obter_chave(), intervalo_minimo=args.intervalo) as cliente:
+        for tribunal in args.tribunais:
+            try:
+                resultado = coletar(
+                    cliente,
+                    tribunal,
+                    destino_bronze=caminhos.bronze,
+                    dir_checkpoints=caminhos.checkpoints,
+                    inicio=args.de,
+                    fim=args.ate,
+                    tamanho_pagina=args.tamanho_pagina,
+                    max_documentos=args.max,
+                    recomecar=args.recomecar,
+                )
+            except ErroDatajud as exc:
+                log.error("%s: coleta interrompida: %s", tribunal, exc)
+                codigo = 1
+                continue
+            situacao = "concluída" if resultado.concluida else "parcial (rode de novo para seguir)"
+            print(
+                f"{tribunal}: {resultado.coletados} documentos acumulados, "
+                f"{resultado.paginas} páginas nesta execução, coleta {situacao}; "
+                f"total estimado no recorte: {resultado.total_estimado}"
+            )
+    return codigo
+
+
+def cmd_transformar(args: argparse.Namespace, caminhos: Caminhos) -> int:
+    """Roda os SQL de bronze, silver e gold no DuckDB."""
+    from panorama_justica.transformacao import transformar
+
+    contagens = transformar(caminhos.bronze, caminhos.banco)
+    for tabela, linhas in contagens.items():
+        print(f"{tabela}: {linhas} linhas")
+    return 0
+
+
+def criar_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="panorama", description="Pipeline do Panorama da Justiça do Piauí (DataJud/CNJ)"
+    )
+    parser.add_argument("--dados", type=Path, default=DIR_DADOS, help="diretório de dados")
+    parser.add_argument("-v", "--verboso", action="store_true", help="log detalhado")
+    sub = parser.add_subparsers(dest="comando", required=True)
+
+    amostra = sub.add_parser("amostra", help="busca N processos e salva o JSON bruto")
+    amostra.add_argument("--tribunal", default="tjpi", choices=sorted(TRIBUNAIS))
+    amostra.add_argument("--n", type=int, default=100)
+    amostra.add_argument("--intervalo", type=float, default=1.0)
+    amostra.set_defaults(func=cmd_amostra)
+
+    perfil = sub.add_parser("perfil", help="perfil dos campos de uma amostra salva")
+    perfil.add_argument("arquivo", type=Path)
+    perfil.set_defaults(func=cmd_perfil)
+
+    col = sub.add_parser("coletar", help="coleta paginada para a camada bronze")
+    col.add_argument("--tribunais", type=_tribunais, default=sorted(TRIBUNAIS))
+    col.add_argument("--de", type=_data, help="ajuizamento a partir de (AAAA-MM-DD)")
+    col.add_argument("--ate", type=_data, help="ajuizamento até (AAAA-MM-DD)")
+    col.add_argument("--max", type=int, help="máximo de documentos por tribunal")
+    col.add_argument("--tamanho-pagina", type=int, default=1_000)
+    col.add_argument("--intervalo", type=float, default=1.0, help="segundos entre requisições")
+    col.add_argument("--recomecar", action="store_true", help="ignora o checkpoint")
+    col.set_defaults(func=cmd_coletar)
+
+    trans = sub.add_parser("transformar", help="gera silver e gold no DuckDB")
+    trans.set_defaults(func=cmd_transformar)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = criar_parser().parse_args(argv)
+    logging.basicConfig(
+        level=logging.DEBUG if args.verboso else logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    return args.func(args, Caminhos(args.dados))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
