@@ -48,7 +48,6 @@ def cmd_perfil(args: argparse.Namespace, _: Caminhos) -> int:
     """Imprime em Markdown o perfil dos campos de uma amostra salva."""
     resposta = json.loads(Path(args.arquivo).read_text(encoding="utf-8"))
     documentos = [h["_source"] for h in resposta.get("hits", {}).get("hits", [])]
-    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
     print(perfil_markdown(perfilar(documentos), len(documentos)))
     return 0
 
@@ -87,7 +86,11 @@ def cmd_transformar(args: argparse.Namespace, caminhos: Caminhos) -> int:
     """Roda os SQL de bronze, silver e gold no DuckDB."""
     from panorama_justica.transformacao import transformar
 
-    contagens = transformar(caminhos.bronze, caminhos.banco)
+    try:
+        contagens = transformar(caminhos.bronze, caminhos.banco, data_referencia=args.referencia)
+    except FileNotFoundError as exc:
+        log.error("%s", exc)
+        return 1
     for tabela, linhas in contagens.items():
         print(f"{tabela}: {linhas} linhas")
     return 0
@@ -122,11 +125,17 @@ def criar_parser() -> argparse.ArgumentParser:
     col.set_defaults(func=cmd_coletar)
 
     trans = sub.add_parser("transformar", help="gera silver e gold no DuckDB")
+    trans.add_argument(
+        "--referencia", type=_data, help="teto para datas válidas (padrão: hoje), AAAA-MM-DD"
+    )
     trans.set_defaults(func=cmd_transformar)
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
+    for fluxo in (sys.stdout, sys.stderr):
+        if hasattr(fluxo, "reconfigure"):
+            fluxo.reconfigure(encoding="utf-8")  # console do Windows usa cp1252
     args = criar_parser().parse_args(argv)
     logging.basicConfig(
         level=logging.DEBUG if args.verboso else logging.INFO,
