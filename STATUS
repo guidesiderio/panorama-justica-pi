@@ -1,2 +1,2 @@
 EM_ANDAMENTO
-Repositório criado; aguardando a primeira sessão de trabalho.
+Pipeline Python pronto e testado até a exportação (com dados sintéticos, pois a chave do DataJud está invalidada); falta o painel, o deploy e a coleta real.

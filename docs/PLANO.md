@@ -22,13 +22,13 @@ Python 3.12 + uv, `httpx` com retry e backoff, `pyarrow`/Parquet particionado po
 
 ## Tarefas (núcleo)
 
-- [ ] Estrutura do repositório (uv, ruff, pytest, CI no GitHub Actions, `.gitignore` com `data/`), README inicial.
-- [ ] Primeiro passo da ideia: script que busca 100 processos do TJ-PI e salva em JSON; documentar o formato real de um documento (campos, tipos, exemplos) em `docs/dados.md`.
-- [ ] Coletor robusto: paginação com `search_after`, retry, limite de taxa educado, checkpoint para retomar, filtro por período de ajuizamento, parâmetros por tribunal; grava Parquet bruto (bronze). Teste com respostas gravadas (fixtures), sem rede.
+- [x] Estrutura do repositório (uv, ruff, pytest, CI no GitHub Actions, `.gitignore` com `data/`), README inicial.
+- [ ] Primeiro passo da ideia: script que busca 100 processos do TJ-PI e salva em JSON; documentar o formato real de um documento (campos, tipos, exemplos) em `docs/dados.md`. *(script e formato pela wiki prontos; falta rodar com uma chave válida e colar o perfil real)*
+- [x] Coletor robusto: paginação com `search_after`, retry, limite de taxa educado, checkpoint para retomar, filtro por período de ajuizamento, parâmetros por tribunal; grava Parquet bruto (bronze). Teste com respostas gravadas (fixtures), sem rede.
 - [ ] Coleta real: amostra significativa de TJ-PI, TJ-MA e TJ-CE (comece com algumas dezenas de milhares por tribunal; aumente se a API e o tempo permitirem; registre o tamanho e o recorte em `docs/DECISOES.md`).
-- [ ] Transformação no DuckDB: silver (processo, assuntos, movimentos normalizados, datas válidas, deduplicação por número do processo + grau) e gold (métricas de duração, contagens por ano/assunto/classe/órgão). Testes das regras de duração e de deduplicação.
+- [x] Transformação no DuckDB: silver (processo, assuntos, movimentos normalizados, datas válidas, deduplicação por número do processo + grau) e gold (métricas de duração, contagens por ano/assunto/classe/órgão). Testes das regras de duração e de deduplicação.
 - [ ] Análise exploratória em `docs/analise.md` com os achados principais e as limitações (amostra, campos faltantes, o que "baixa" significa).
-- [ ] Exportação dos agregados para o front-end (arquivos pequenos e versionados).
+- [x] Exportação dos agregados para o front-end (arquivos pequenos e versionados).
 - [ ] Painel: comparação entre tribunais, assuntos por ano, ranking de varas, filtros por tribunal/ano/classe, textos explicando cada gráfico, página "sobre os dados". Visual cuidadoso (skill `frontend-design`).
 - [ ] Deploy na Vercel em produção; URL no README.
 - [ ] README completo com diagrama Mermaid da arquitetura e como reproduzir do zero.

@@ -26,7 +26,17 @@ flowchart LR
     BR -->|sql/01_bronze.sql| DUCK[(DuckDB)]
     DUCK -->|sql/02_silver.sql<br/>dedup, datas, baixa| SI[silver]
     SI -->|sql/03_gold.sql<br/>métricas| GO[gold]
+    GO -->|panorama exportar| JS[JSON em web/public/dados]
+    JS --> WEB[painel estático]
 ```
+
+Camadas no DuckDB:
+
+- **bronze**: visão sobre os Parquet, com o `_source` original como JSON.
+- **silver**: `processo` (um por tribunal + número + grau, com datas válidas, situação e
+  duração), `movimento`, `assunto` e a tabela de códigos que contam como baixa.
+- **gold**: `duracao` (medianas e quartis por tribunal, grau, classe e ano), `entradas_ano*`,
+  `orgao`, `formato_sistema`, `qualidade`, `coleta` e dimensões com nomes canônicos.
 
 ## Como rodar do zero
 
@@ -42,6 +52,16 @@ uv run panorama amostra --tribunal tjpi --n 100          # primeiro passo: JSON 
 uv run panorama perfil data/amostras/tjpi_100.json       # perfil dos campos em Markdown
 uv run panorama coletar --tribunais tjpi,tjma,tjce --de 2015-01-01 --max 50000
 uv run panorama transformar                               # bronze -> silver -> gold
+uv run panorama exportar                                  # gold -> web/public/dados/*.json
+```
+
+Sem chave válida, dá para rodar tudo com dados sintéticos (marcados como tal no painel),
+numa pasta separada da coleta real:
+
+```bash
+uv run panorama --dados data/exemplo exemplo --n 20000
+uv run panorama --dados data/exemplo transformar
+uv run panorama --dados data/exemplo exportar
 ```
 
 A coleta grava um checkpoint por tribunal e período em `data/checkpoints/`; rodar de novo o

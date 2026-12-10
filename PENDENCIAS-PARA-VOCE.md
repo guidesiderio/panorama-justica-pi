@@ -8,6 +8,9 @@ Só o que depende dele, com passo a passo. Itens resolvidos saem daqui.
 publicada (na wiki do CNJ, a mesma repetida em sites de tribunais e projetos no GitHub) responde
 `HTTP 401 ... api key [p6Gc9YkBZuTDd2BzwPmv] has been invalidated`, em todos os tribunais.
 
+**Última verificação:** 2026-12-09 21:03 — a wiki ainda publica a mesma chave (em base64,
+`cDZHYzlZa0JadVREZDJCendQbXY6...`), que o servidor recusa.
+
 **Por que bloqueia:** sem ela não dá para fazer a coleta real (itens "primeiro passo", "coleta
 real", análise e painel com números reais). O código, os testes e a transformação seguem com
 dados sintéticos no formato oficial.
