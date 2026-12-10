@@ -57,6 +57,7 @@ uv run panorama perfil data/amostras/tjpi_100.json       # perfil dos campos em 
 uv run panorama coletar --tribunais tjpi,tjma,tjce --de 2015-01-01 --max 50000
 uv run panorama transformar                               # bronze -> silver -> gold
 uv run panorama exportar                                  # gold -> web/public/dados/*.json
+uv run panorama relatorio --saida docs/numeros.md         # números da análise em Markdown
 ```
 
 Sem chave válida, dá para rodar tudo com dados sintéticos (marcados como tal no painel),
@@ -91,12 +92,51 @@ endereço (`#/?t=TJPI,TJMA&g=G1`), então um recorte pode ser compartilhado por 
 gráfico tem a tabela com os números logo abaixo, e o tema segue o sistema (ou a escolha do
 visitante).
 
+### Atualização mensal (GitHub Actions)
+
+O workflow [`atualizacao-mensal.yml`](.github/workflows/atualizacao-mensal.yml) roda no dia 5
+de cada mês (e sob demanda, em *Actions → Atualização mensal → Run workflow*):
+
+1. `panorama verificar-chave`: se a API recusar a chave, a execução termina com um aviso, sem
+   mexer em nada.
+2. Baixa a bronze e os checkpoints da execução anterior, guardados como asset do release
+   `dados-bronze` (fora do git). Se o release existe mas o download falha, o job para, para
+   não recomeçar do zero e sobrescrever o que estava guardado.
+3. Coleta em dois fluxos, cada um com o próprio checkpoint:
+   - **Atualização** (`coletar --atualizacao --novos 50000`): só o que o DataJud indexou
+     desde a execução anterior (na primeira vez, nos últimos 31 dias). O cursor é o
+     `search_after` por `@timestamp`, a hora de indexação, então chegam os processos novos e
+     os antigos que tiveram movimento; a silver fica com a versão mais recente de cada um.
+   - **Coleta-base** (`coletar --novos 20000`): avança mais um trecho do acervo, do documento
+     indexado há mais tempo para o mais recente. Quando termina, o comando não faz nada.
+4. Sobe a bronze nova para o release (mesmo se a coleta cair no meio) antes de apagar a
+   antiga, roda `transformar` e `exportar` e, se algum agregado mudou, commita os JSON de
+   `web/public/dados/` e publica na Vercel.
+
+Configuração no repositório: segredo `DATAJUD_API_KEY` (opcional; sem ele vale a chave da
+wiki), segredo `VERCEL_TOKEN` (sem ele o deploy é pulado com aviso) e as variáveis
+`VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` (já criadas). Na execução manual dá para mudar os dois
+limites e forçar o deploy.
+
+Os mesmos comandos funcionam localmente:
+
+```bash
+uv run panorama verificar-chave            # 0 = aceita, 3 = recusada
+uv run panorama coletar --tribunais tjpi,tjma,tjce --de 2015-01-01 --atualizacao --novos 50000
+uv run panorama coletar --tribunais tjpi,tjma,tjce --de 2015-01-01 --novos 20000
+```
+
+Para o workflow aproveitar uma coleta-base grande feita localmente, empacote
+`data/bronze` e `data/checkpoints` num `.tar` e suba para o release
+(`gh release upload dados-bronze bronze.tar`, criando o release antes se preciso).
+
 O formato dos documentos da API e da camada bronze está em [`docs/dados.md`](docs/dados.md).
 Decisões técnicas em [`docs/DECISOES.md`](docs/DECISOES.md).
 
 ## Resultados principais
 
-Ainda não há: dependem da coleta real.
+Ainda não há: dependem da coleta real. O método, as perguntas e as limitações da análise
+estão em [`docs/analise.md`](docs/analise.md).
 
 ## Limitações
 

@@ -192,12 +192,28 @@ def montar_exportacao(con: duckdb.DuckDBPyConnection, cortes: Cortes) -> dict[st
     }
 
 
+def _manter_gerado_em(caminho: Path, meta: dict[str, Any]) -> None:
+    """Se só ``gerado_em`` mudaria, mantém o valor antigo (evita commit sem dado novo)."""
+    try:
+        anterior = json.loads(caminho.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError):
+        return
+    if not isinstance(anterior, dict) or "gerado_em" not in anterior:
+        return
+    sem_data = {k: v for k, v in meta.items() if k != "gerado_em"}
+    if {k: v for k, v in anterior.items() if k != "gerado_em"} == json.loads(
+        json.dumps(sem_data, ensure_ascii=False)
+    ):
+        meta["gerado_em"] = anterior["gerado_em"]
+
+
 def exportar(banco: Path, destino: Path = DIR_EXPORTACAO, cortes: Cortes | None = None) -> dict:
     """Grava um JSON por conjunto em ``destino``; devolve {arquivo: bytes}."""
     if not banco.exists():
         raise FileNotFoundError(f"Banco {banco} não existe; rode `panorama transformar` antes")
     with duckdb.connect(str(banco), read_only=True) as con:
         conteudo = montar_exportacao(con, cortes or Cortes())
+    _manter_gerado_em(destino / "meta.json", conteudo["meta"])
     tamanhos = {}
     for nome, dados in conteudo.items():
         caminho = destino / f"{nome}.json"

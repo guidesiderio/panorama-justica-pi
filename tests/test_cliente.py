@@ -4,7 +4,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from panorama_justica.cliente import ClienteDatajud, ErroDatajud
+from panorama_justica.cliente import ClienteDatajud, ErroDatajud, verificar_chave
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -103,9 +103,11 @@ def test_desiste_apos_max_tentativas():
 def test_nao_tenta_de_novo_com_chave_invalidada():
     corpo = (FIXTURES / "resposta_401_chave_invalidada.json").read_text("utf-8")
     cliente, relogio = criar(lambda r: httpx.Response(401, text=corpo))
-    with pytest.raises(ErroDatajud, match="invalidated") as erro:
+    with pytest.raises(ErroDatajud, match="chave recusada") as erro:
         cliente.buscar("tjpi", {})
     assert erro.value.status == 401
+    # O corpo do 401 cita o identificador da chave e não pode ir para o log.
+    assert "api key" not in str(erro.value).lower()
     assert cliente.requisicoes == 1
     assert relogio.esperas == []
 
@@ -123,3 +125,26 @@ def test_chave_vazia_e_sigla_invalida():
     cliente, _ = criar(lambda r: httpx.Response(200, json={}))
     with pytest.raises(ValueError):
         cliente.buscar("tj/../pi", {})
+
+
+def test_verificar_chave_aceita():
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert json.loads(request.content) == {"size": 0, "track_total_hits": True}
+        return httpx.Response(200, json={"hits": {"total": {"value": 1234}, "hits": []}})
+
+    cliente, _ = criar(handler)
+    assert verificar_chave(cliente) == ("ok", "tjpi: chave aceita; 1234 documentos no índice")
+
+
+def test_verificar_chave_recusada_nao_vaza_o_corpo():
+    corpo = (FIXTURES / "resposta_401_chave_invalidada.json").read_text("utf-8")
+    cliente, _ = criar(lambda r: httpx.Response(401, text=corpo))
+    situacao, detalhe = verificar_chave(cliente, "tjma")
+    assert situacao == "recusada"
+    assert "tjma" in detalhe and "401" in detalhe
+    assert "api key" not in detalhe.lower()
+
+
+def test_verificar_chave_outro_erro():
+    cliente, _ = criar(lambda r: httpx.Response(404, text="índice inexistente"), max_tentativas=1)
+    assert verificar_chave(cliente)[0] == "erro"

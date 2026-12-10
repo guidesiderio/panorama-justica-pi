@@ -7,7 +7,7 @@ import logging
 import os
 import re
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +19,15 @@ log = logging.getLogger(__name__)
 # Limite do Elasticsearch para `size` numa única página.
 TAMANHO_MAXIMO_PAGINA = 10_000
 ORDENACAO_PADRAO: list[dict[str, Any]] = [{"@timestamp": {"order": "asc"}}]
+# Fluxo de atualização: coleta separada da coleta-base, que começa num `@timestamp` recente
+# em vez de percorrer o índice desde o documento mais antigo.
+SUFIXO_ATUALIZACAO = "atualizacao"
+# Sem `indexados_desde`, a primeira atualização começa este tanto antes de hoje.
+JANELA_PRIMEIRA_ATUALIZACAO = timedelta(days=31)
+# Ao reabrir uma coleta concluída, o cursor recua esta margem (em ms) para pegar documentos
+# com o mesmo `@timestamp` do último hit ou que ficaram pesquisáveis com atraso. As cópias
+# repetidas que isso gera são descartadas pela deduplicação da silver.
+RECUO_REABERTURA_MS = 60 * 60 * 1000
 
 
 def montar_consulta(
@@ -94,11 +103,42 @@ class Checkpoint:
         os.replace(temporario, caminho)
 
 
-def identificar_coleta(tribunal: str, inicio: date | None, fim: date | None) -> str:
+def identificar_coleta(
+    tribunal: str, inicio: date | None, fim: date | None, *, atualizacao: bool = False
+) -> str:
     """Nome estável da coleta, usado no checkpoint e nos arquivos da bronze."""
     partes = [tribunal.lower(), inicio.isoformat() if inicio else "inicio"]
     partes.append(fim.isoformat() if fim else "fim")
+    if atualizacao:
+        partes.append(SUFIXO_ATUALIZACAO)
     return re.sub(r"[^a-z0-9_-]", "", "_".join(partes))
+
+
+def recuar_cursor(cursor: list[Any] | None, margem_ms: int = RECUO_REABERTURA_MS):
+    """Recua o primeiro valor do cursor (millis do ``@timestamp``); outros tipos ficam iguais."""
+    if not _cursor_numerico(cursor):
+        return cursor
+    return [max(0, int(cursor[0]) - margem_ms), *cursor[1:]]
+
+
+def cursor_inicial(desde: date) -> list[int]:
+    """Cursor ``search_after`` que equivale a "indexado a partir de ``desde`` (00:00 UTC)"."""
+    meia_noite = datetime(desde.year, desde.month, desde.day, tzinfo=UTC)
+    return [int(meia_noite.timestamp() * 1000) - 1]
+
+
+def _cursor_numerico(cursor: list[Any] | None) -> bool:
+    return bool(cursor) and not isinstance(cursor[0], bool) and isinstance(cursor[0], (int, float))
+
+
+def cursor_como_data(cursor: list[Any] | None) -> datetime | None:
+    """Data do ``@timestamp`` guardado no cursor, se for um valor em millis."""
+    if not _cursor_numerico(cursor):
+        return None
+    try:
+        return datetime.fromtimestamp(cursor[0] / 1000, tz=UTC)
+    except (OverflowError, OSError, ValueError):
+        return None
 
 
 @dataclass
@@ -121,6 +161,10 @@ def coletar(
     fim: date | None = None,
     tamanho_pagina: int = 1_000,
     max_documentos: int | None = None,
+    novos: int | None = None,
+    atualizacao: bool = False,
+    indexados_desde: date | None = None,
+    hoje: date | None = None,
     recomecar: bool = False,
 ) -> ResultadoColeta:
     """Percorre as páginas de um tribunal e grava a bronze, retomando do checkpoint.
@@ -130,8 +174,20 @@ def coletar(
     - ``max_documentos`` limita o total acumulado da coleta (contando sessões
       anteriores); rodar de novo com um limite maior continua de onde parou.
     - A coleta termina quando uma página vem com menos hits que o pedido.
+    - ``novos`` limita os documentos *desta execução* (o ``max_documentos`` conta o
+      acumulado). Serve para avançar a coleta-base aos poucos, mês a mês.
+    - ``atualizacao=True`` usa uma coleta separada (``..._atualizacao``) que não
+      percorre o índice desde o começo: a primeira execução parte dos documentos
+      indexados a partir de ``indexados_desde`` (padrão: ``hoje`` menos 31 dias).
+      Como a ordem é por ``@timestamp`` (hora de indexação no DataJud), vêm os
+      processos novos e os antigos que receberam movimento; a silver fica com a
+      versão mais recente de cada um. Quando essa coleta já está concluída, ela é
+      reaberta e o cursor recua ``RECUO_REABERTURA_MS`` para não perder empates de
+      ``@timestamp`` (as cópias repetidas contam no limite e somem na silver).
     """
-    coleta_id = identificar_coleta(tribunal, inicio, fim)
+    if novos is not None and novos <= 0:
+        raise ValueError("novos deve ser positivo")
+    coleta_id = identificar_coleta(tribunal, inicio, fim, atualizacao=atualizacao)
     caminho_ckpt = dir_checkpoints / f"{coleta_id}.json"
     ckpt = None if recomecar else Checkpoint.carregar(caminho_ckpt)
     if ckpt is None:
@@ -142,9 +198,29 @@ def coletar(
             fim=fim.isoformat() if fim else None,
             tamanho_pagina=tamanho_pagina,
         )
+        if atualizacao:
+            desde = indexados_desde or (hoje or date.today()) - JANELA_PRIMEIRA_ATUALIZACAO
+            ckpt.search_after = cursor_inicial(desde)
+            log.info("%s: primeira atualização, a partir do indexado em %s", coleta_id, desde)
     elif ckpt.tamanho_pagina != tamanho_pagina:
         # Mudar o tamanho não quebra o search_after; só registramos o novo valor.
         ckpt.tamanho_pagina = tamanho_pagina
+
+    cursor_antes_do_recuo: list[Any] | None = None
+    if atualizacao and ckpt.concluida:
+        log.info(
+            "%s: reabrindo para buscar o que foi indexado desde %s",
+            coleta_id,
+            cursor_como_data(ckpt.search_after) or "o início",
+        )
+        ckpt.concluida = False
+        cursor_antes_do_recuo = ckpt.search_after
+        ckpt.search_after = recuar_cursor(ckpt.search_after)
+    elif ckpt.concluida:
+        log.info("%s: coleta já concluída; nada a fazer", coleta_id)
+    if novos is not None:
+        limite = ckpt.coletados + novos
+        max_documentos = limite if max_documentos is None else min(max_documentos, limite)
 
     arquivos: list[Path] = []
     paginas_nesta_execucao = 0
@@ -159,12 +235,12 @@ def coletar(
             inicio=inicio,
             fim=fim,
             search_after=ckpt.search_after,
-            contar_total=ckpt.pagina == 0,
+            contar_total=paginas_nesta_execucao == 0,
         )
         resposta = cliente.buscar(tribunal, corpo)
         bloco = resposta.get("hits") or {}
         hits = bloco.get("hits") or []
-        if ckpt.pagina == 0:
+        if paginas_nesta_execucao == 0:
             total = bloco.get("total")
             ckpt.total_estimado = total.get("value") if isinstance(total, dict) else total
 
@@ -186,6 +262,14 @@ def coletar(
             paginas_nesta_execucao += 1
         if len(hits) < tamanho:
             ckpt.concluida = True
+            # O recuo da reabertura não pode fazer o cursor andar para trás de vez (por
+            # exemplo, se os documentos da última hora saíram do índice): fica o maior.
+            if (
+                _cursor_numerico(cursor_antes_do_recuo)
+                and _cursor_numerico(ckpt.search_after)
+                and ckpt.search_after[0] < cursor_antes_do_recuo[0]
+            ):
+                ckpt.search_after = cursor_antes_do_recuo
         ckpt.salvar(caminho_ckpt)
         log.info(
             "%s: página %d, %d documentos (total estimado %s)",

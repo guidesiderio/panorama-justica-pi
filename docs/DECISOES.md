@@ -118,3 +118,46 @@ https://panorama-justica-pi.vercel.app.
 **Motivo:** só o painel vai para a Vercel; o pipeline Python roda localmente ou no GitHub
 Actions e entrega os JSON versionados. Não liguei a integração Git da Vercel para não fazer
 deploy a cada commit de documentação.
+
+## 2026-12-10 — Atualização mensal em dois fluxos pelo cursor de `@timestamp`
+
+**Decisão:** a atualização mensal roda dois fluxos de coleta, cada um com o próprio checkpoint.
+O de **atualização** (`coletar --atualizacao`, coleta `..._atualizacao`) começa com o cursor
+`search_after` posto num `@timestamp` recente (31 dias antes da primeira execução, ou
+`--indexados-desde`) e, nas execuções seguintes, reabre do último cursor recuado 1 hora. A
+**coleta-base** avança mais N documentos do acervo (`--novos`, limite por execução) e não é
+reaberta quando termina. Como a ordem é por `@timestamp` (hora de indexação no DataJud), um
+processo que recebe movimento é reindexado e aparece depois do cursor da atualização; a silver
+deduplica pela maior `dataHoraUltimaAtualizacao`. A bronze e os checkpoints persistem entre
+execuções como um `tar` no release `dados-bronze` do próprio repositório. Antes de tudo,
+`verificar-chave` testa a API e, se a chave for recusada (código 3), o workflow termina com
+aviso, sem falhar.
+**Motivo:** a primeira versão (sessão interrompida) reabria a própria coleta-base. A revisão
+mostrou que, com um acervo de milhões de documentos e 50 mil por mês, a coleta-base levaria
+anos para chegar ao fim do índice, e até lá nenhum processo novo entraria. Pôr o cursor
+inicial num `@timestamp` equivale a um filtro de faixa sem mudar a consulta nem o checkpoint.
+O release guarda até 2 GB por arquivo de graça e não incha o histórico do git. O workflow não
+falha por chave recusada porque isso depende do CNJ e viraria um alerta vermelho todo mês.
+**Cuidados no workflow:** só HTTP 404 no release conta como primeira coleta (outra falha para
+o job, para não sobrescrever a bronze com uma coleta do zero); o `tar` novo sobe com nome
+próprio antes de apagar o antigo; o passo de coleta tem `timeout-minutes` menor que o do job,
+porque estouro de passo é falha (a bronze ainda é guardada) e estouro de job é cancelamento;
+só há commit e deploy quando algum JSON além do `meta.json` muda, porque o recuo do cursor
+recoleta o último documento e muda a contagem da coleta todo mês. Se um tribunal falhar na
+coleta, a bronze é guardada mas não há transformação nem commit naquele mês.
+**Limites:** se o volume mensal de reindexação passar de N, a atualização fica atrasada em
+relação ao índice (a próxima execução continua de onde parou); calibrar N com a API real. O
+recuo de 1 hora cobre empates de `@timestamp` e atrasos curtos de indexação, não atrasos
+maiores. As cópias repetidas contam no limite N.
+**Alternativas:** reabrir a coleta-base (descartada, ver motivo); filtro `range` em
+`@timestamp` na consulta (precisaria de outro estado além do cursor e mudaria a consulta da
+coleta-base); `actions/cache` para a bronze (o cache expira após 7 dias sem uso, menos que o
+intervalo mensal); artefatos do Actions (retenção limitada e download mais trabalhoso entre
+execuções).
+
+## 2026-12-10 — Extras que ficaram de fora nesta etapa
+
+**Neon:** não há `DATABASE_URL` no `.env`, então a exportação da gold para o Neon fica para
+quando houver. **dbt-duckdb:** os três arquivos SQL versionados com testes em pytest já dão
+clareza; migrar para dbt agora só trocaria a ferramenta sem ganho visível com dados sintéticos.
+Fica como melhoria se a gold crescer.

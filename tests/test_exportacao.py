@@ -116,3 +116,26 @@ def test_coleta_real_nao_e_marcada_como_sintetica(tmp_path):
 def test_exportar_sem_banco_da_erro_claro(tmp_path):
     with pytest.raises(FileNotFoundError, match="transformar"):
         exportar(tmp_path / "nao_existe.duckdb", tmp_path / "dados")
+
+
+def test_reexportar_sem_mudanca_mantem_gerado_em(tmp_path):
+    montar(tmp_path, {"tjpi": [[doc("1"), doc("2")]]})
+    caminho = tmp_path / "dados" / "meta.json"
+    exportar(tmp_path / "p.duckdb", tmp_path / "dados")
+    meta = json.loads(caminho.read_text("utf-8"))
+    antigo = "2000-01-01T00:00:00+00:00"
+
+    # Mesmos dados: o carimbo antigo fica, e o arquivo não muda (nada a commitar).
+    caminho.write_text(json.dumps({**meta, "gerado_em": antigo}), encoding="utf-8")
+    exportar(tmp_path / "p.duckdb", tmp_path / "dados")
+    assert json.loads(caminho.read_text("utf-8"))["gerado_em"] == antigo
+
+    # Qualquer outra diferença no meta gera carimbo novo.
+    caminho.write_text(json.dumps({**meta, "gerado_em": antigo, "qualidade": []}), encoding="utf-8")
+    exportar(tmp_path / "p.duckdb", tmp_path / "dados")
+    assert json.loads(caminho.read_text("utf-8"))["gerado_em"] != antigo
+
+    # meta.json corrompido não impede a exportação.
+    caminho.write_text("{", encoding="utf-8")
+    exportar(tmp_path / "p.duckdb", tmp_path / "dados")
+    assert "gerado_em" in json.loads(caminho.read_text("utf-8"))

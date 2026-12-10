@@ -107,8 +107,13 @@ class ClienteDatajud:
             if resposta is not None and resposta.status_code == 200:
                 return resposta.json()
             if resposta is not None and resposta.status_code not in STATUS_RETENTAVEIS:
+                # Em 401/403 o corpo cita o identificador da chave: não vai para a mensagem.
+                if resposta.status_code in (401, 403):
+                    detalhe = "chave recusada pela API"
+                else:
+                    detalhe = resposta.text[:300]
                 raise ErroDatajud(
-                    f"{tribunal}: HTTP {resposta.status_code}: {resposta.text[:300]}",
+                    f"{tribunal}: HTTP {resposta.status_code}: {detalhe}",
                     status=resposta.status_code,
                 )
             if tentativa == self.max_tentativas:
@@ -122,3 +127,22 @@ class ClienteDatajud:
             log.warning("%s: %s; nova tentativa em %.1fs", tribunal, motivo, espera)
             self._dormir(espera)
         raise AssertionError("inalcançável")  # pragma: no cover
+
+
+def verificar_chave(cliente: ClienteDatajud, tribunal: str = "tjpi") -> tuple[str, str]:
+    """Faz uma busca mínima para saber se a API aceita a chave.
+
+    Devolve ``("ok", detalhe)``, ``("recusada", detalhe)`` para HTTP 401/403 ou
+    ``("erro", detalhe)`` para outras falhas. O detalhe nunca inclui o corpo da
+    resposta, que pode citar a chave.
+    """
+    try:
+        resposta = cliente.buscar(tribunal, {"size": 0, "track_total_hits": True})
+    except ErroDatajud as exc:
+        if exc.status in (401, 403):
+            return "recusada", f"{tribunal}: HTTP {exc.status} (chave recusada pela API)"
+        situacao = f"HTTP {exc.status}" if exc.status else "sem resposta"
+        return "erro", f"{tribunal}: falha ao consultar a API ({situacao})"
+    total = resposta.get("hits", {}).get("total", {})
+    valor = total.get("value") if isinstance(total, dict) else total
+    return "ok", f"{tribunal}: chave aceita; {valor} documentos no índice"

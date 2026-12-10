@@ -33,3 +33,24 @@ dados sintéticos no formato oficial.
    estagiário do TJ-PI, você também pode perguntar à equipe de TI do tribunal, que envia os dados
    ao DataJud, se há chave nova divulgada.
 4. Nada mais: a próxima sessão da fábrica testa a chave e segue com a coleta.
+
+## Token da Vercel para o deploy automático da atualização mensal (opcional)
+
+**O que falta:** o segredo `VERCEL_TOKEN` no repositório do GitHub.
+
+**Por que:** o workflow "Atualização mensal" commita os JSON novos do painel, mas só publica na
+Vercel com um token. Sem ele, o workflow avisa e o deploy fica manual
+(`cd web && vercel deploy --prod --yes`). Criar token de acesso é decisão sua, por isso não
+criei. As variáveis `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` já estão no repositório.
+
+**Passo a passo:**
+
+1. Abra https://vercel.com/account/settings/tokens e crie um token com escopo só no time do
+   projeto `panorama-justica-pi` e validade de 1 ano (anote a data de expiração).
+2. No terminal, dentro do repositório:
+   ```bash
+   gh secret set VERCEL_TOKEN   # cole o token quando pedir
+   ```
+3. Opcional: quando houver chave nova do DataJud, grave também
+   `gh secret set DATAJUD_API_KEY` (sem o segredo, o workflow usa a chave publicada na wiki).
+4. Para testar: *Actions → Atualização mensal → Run workflow*.

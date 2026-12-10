@@ -9,7 +9,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from panorama_justica.cliente import ClienteDatajud, ErroDatajud
+from panorama_justica.cliente import ClienteDatajud, ErroDatajud, verificar_chave
 from panorama_justica.coleta import coletar, montar_consulta
 from panorama_justica.config import DIR_DADOS, TRIBUNAIS, Caminhos, obter_chave
 from panorama_justica.perfil import perfil_markdown, perfilar
@@ -67,6 +67,9 @@ def cmd_coletar(args: argparse.Namespace, caminhos: Caminhos) -> int:
                     fim=args.ate,
                     tamanho_pagina=args.tamanho_pagina,
                     max_documentos=args.max,
+                    novos=args.novos,
+                    atualizacao=args.atualizacao,
+                    indexados_desde=args.indexados_desde,
                     recomecar=args.recomecar,
                 )
             except ErroDatajud as exc:
@@ -80,6 +83,18 @@ def cmd_coletar(args: argparse.Namespace, caminhos: Caminhos) -> int:
                 f"total estimado no recorte: {resultado.total_estimado}"
             )
     return codigo
+
+
+# Códigos de saída de `verificar-chave`, usados pelo workflow de atualização mensal.
+SAIDA_CHAVE = {"ok": 0, "erro": 1, "recusada": 3}
+
+
+def cmd_verificar_chave(args: argparse.Namespace, _: Caminhos) -> int:
+    """Testa se a API aceita a chave (sai com 0 se sim, 3 se recusada, 1 em outra falha)."""
+    with ClienteDatajud(obter_chave(), intervalo_minimo=0, max_tentativas=2) as cliente:
+        situacao, detalhe = verificar_chave(cliente, args.tribunal)
+    print(detalhe)
+    return SAIDA_CHAVE[situacao]
 
 
 def cmd_transformar(args: argparse.Namespace, caminhos: Caminhos) -> int:
@@ -127,6 +142,25 @@ def cmd_exportar(args: argparse.Namespace, caminhos: Caminhos) -> int:
     return 0
 
 
+def cmd_relatorio(args: argparse.Namespace, caminhos: Caminhos) -> int:
+    """Gera o Markdown com os números da análise exploratória."""
+    from panorama_justica.relatorio import ParametrosRelatorio, gerar_relatorio
+
+    parametros = ParametrosRelatorio(ano_inicial=args.ano_inicial)
+    try:
+        texto = gerar_relatorio(caminhos.banco, parametros)
+    except FileNotFoundError as exc:
+        log.error("%s", exc)
+        return 1
+    if args.saida:
+        args.saida.parent.mkdir(parents=True, exist_ok=True)
+        args.saida.write_text(texto, encoding="utf-8")
+        print(f"relatório gravado em {args.saida}")
+    else:
+        print(texto, end="")
+    return 0
+
+
 def criar_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="panorama", description="Pipeline do Panorama da Justiça do Piauí (DataJud/CNJ)"
@@ -150,10 +184,31 @@ def criar_parser() -> argparse.ArgumentParser:
     col.add_argument("--de", type=_data, help="ajuizamento a partir de (AAAA-MM-DD)")
     col.add_argument("--ate", type=_data, help="ajuizamento até (AAAA-MM-DD)")
     col.add_argument("--max", type=int, help="máximo de documentos por tribunal")
+    col.add_argument(
+        "--novos",
+        type=int,
+        help="máximo de documentos nesta execução (inclui cópias repetidas da reabertura)",
+    )
+    col.add_argument(
+        "--atualizacao",
+        action="store_true",
+        help="coleta de atualização: só o que foi indexado recentemente, reaberta a cada execução",
+    )
+    col.add_argument(
+        "--indexados-desde",
+        type=_data,
+        help="início da primeira atualização (padrão: 31 dias atrás), AAAA-MM-DD",
+    )
     col.add_argument("--tamanho-pagina", type=int, default=1_000)
     col.add_argument("--intervalo", type=float, default=1.0, help="segundos entre requisições")
     col.add_argument("--recomecar", action="store_true", help="ignora o checkpoint")
     col.set_defaults(func=cmd_coletar)
+
+    chave = sub.add_parser(
+        "verificar-chave", help="testa se a API aceita a chave (código de saída)"
+    )
+    chave.add_argument("--tribunal", default="tjpi", choices=sorted(TRIBUNAIS))
+    chave.set_defaults(func=cmd_verificar_chave)
 
     trans = sub.add_parser("transformar", help="gera silver e gold no DuckDB")
     trans.add_argument(
@@ -174,6 +229,11 @@ def criar_parser() -> argparse.ArgumentParser:
     exp.add_argument("--destino", type=Path, help="pasta de saída (padrão: web/public/dados)")
     exp.add_argument("--ano-inicial", type=int, default=2015)
     exp.set_defaults(func=cmd_exportar)
+
+    rel = sub.add_parser("relatorio", help="números da análise exploratória em Markdown")
+    rel.add_argument("--saida", type=Path, help="arquivo .md (padrão: imprime na tela)")
+    rel.add_argument("--ano-inicial", type=int, default=2015)
+    rel.set_defaults(func=cmd_relatorio)
     return parser
 
 
