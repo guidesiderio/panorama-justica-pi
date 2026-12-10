@@ -210,3 +210,16 @@ FROM bronze AS b
 LEFT JOIN silver AS s USING (tribunal)
 LEFT JOIN sem_assunto AS x USING (tribunal)
 ORDER BY b.tribunal;
+
+-- Coletas que alimentaram a bronze (a exportação usa para avisar quando os dados são
+-- sintéticos, coleta `sintetico_*`).
+CREATE OR REPLACE TABLE gold.coleta AS
+SELECT
+    tribunal,
+    coleta_id,
+    count(*) AS documentos,
+    min(coletado_em) AS primeira_gravacao,
+    max(coletado_em) AS ultima_gravacao
+FROM bronze.documento
+GROUP BY ALL
+ORDER BY tribunal, coleta_id;

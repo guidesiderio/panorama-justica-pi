@@ -55,3 +55,25 @@ Uma tabela só, com `recorte`, evita várias tabelas quase iguais.
 banco. Os SQL usam marcadores `{{caminho_bronze}}` e `{{data_referencia}}`.
 **Motivo:** uma falha no meio não deixa o banco pela metade; fixar a data de referência deixa o
 resultado reprodutível (testes usam 2026-12-09).
+
+## 2026-12-09 — Dados sintéticos enquanto a API recusa a chave
+
+**Decisão:** `panorama exemplo` gera documentos inventados no formato do DataJud (códigos TPU
+reais, órgãos com "(exemplo)" no nome, coleta `sintetico_*`), em `data/exemplo/`, separado da
+coleta real. A exportação detecta a coleta sintética pela tabela `gold.coleta` e grava
+`dados_sinteticos: true` no `meta.json`; o painel mostra um aviso nesse caso.
+**Motivo:** a chave pública está invalidada; sem dados, não daria para construir nem testar o
+painel. Os números sintéticos não representam nenhum tribunal e não podem ser lidos como
+achados.
+**Alternativas:** esperar a chave (trava o projeto); usar números do Justiça em Números
+(agregados, não servem para o pipeline por processo).
+
+## 2026-12-09 — Exportação em JSON com cortes fixos
+
+**Decisão:** `panorama exportar` grava em `web/public/dados/` um JSON por conjunto (meta,
+duração, entradas, classes e assuntos por ano, órgãos, formato/sistema), só de 2015 em diante,
+com top 15 classes e assuntos por tribunal e órgãos com ao menos 30 processos (máximo 60 por
+tribunal). Os arquivos ficam no git.
+**Motivo:** o painel é estático e precisa carregar rápido (cerca de 200 KiB no total com 60 mil
+processos); versionar os agregados deixa o deploy reprodutível sem rodar o pipeline.
+**Alternativas:** Parquet + DuckDB-WASM no navegador (vários MiB de WASM para pouca vantagem).

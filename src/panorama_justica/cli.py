@@ -96,6 +96,37 @@ def cmd_transformar(args: argparse.Namespace, caminhos: Caminhos) -> int:
     return 0
 
 
+def cmd_exemplo(args: argparse.Namespace, caminhos: Caminhos) -> int:
+    """Gera documentos sintéticos na bronze (para testar o pipeline sem a API)."""
+    from panorama_justica.sintetico import gravar_exemplo
+
+    referencia = args.referencia or date.today()
+    total = gravar_exemplo(
+        caminhos.bronze,
+        tribunais=args.tribunais,
+        quantidade=args.n,
+        referencia=referencia,
+        semente=args.semente,
+    )
+    print(f"{total} documentos sintéticos gravados em {caminhos.bronze}")
+    return 0
+
+
+def cmd_exportar(args: argparse.Namespace, caminhos: Caminhos) -> int:
+    """Exporta a gold em JSON para o painel."""
+    from panorama_justica.exportacao import DIR_EXPORTACAO, Cortes, exportar
+
+    destino = args.destino or DIR_EXPORTACAO
+    try:
+        tamanhos = exportar(caminhos.banco, destino, Cortes(ano_inicial=args.ano_inicial))
+    except FileNotFoundError as exc:
+        log.error("%s", exc)
+        return 1
+    for nome, tamanho in tamanhos.items():
+        print(f"{destino / nome}: {tamanho / 1024:.1f} KiB")
+    return 0
+
+
 def criar_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="panorama", description="Pipeline do Panorama da Justiça do Piauí (DataJud/CNJ)"
@@ -129,6 +160,20 @@ def criar_parser() -> argparse.ArgumentParser:
         "--referencia", type=_data, help="teto para datas válidas (padrão: hoje), AAAA-MM-DD"
     )
     trans.set_defaults(func=cmd_transformar)
+
+    exemplo = sub.add_parser(
+        "exemplo", help="gera dados sintéticos na bronze (use com --dados data/exemplo)"
+    )
+    exemplo.add_argument("--tribunais", type=_tribunais, default=sorted(TRIBUNAIS))
+    exemplo.add_argument("--n", type=int, default=20_000, help="documentos por tribunal")
+    exemplo.add_argument("--semente", type=int, default=42)
+    exemplo.add_argument("--referencia", type=_data, help="data de referência (padrão: hoje)")
+    exemplo.set_defaults(func=cmd_exemplo)
+
+    exp = sub.add_parser("exportar", help="exporta a gold em JSON para o painel")
+    exp.add_argument("--destino", type=Path, help="pasta de saída (padrão: web/public/dados)")
+    exp.add_argument("--ano-inicial", type=int, default=2015)
+    exp.set_defaults(func=cmd_exportar)
     return parser
 
 
