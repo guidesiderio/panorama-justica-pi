@@ -387,3 +387,75 @@ def test_exemplo_da_wiki_passa_pelo_pipeline(tmp_path):
     assert p["classe_codigo"] == 436
     assert p["sistema_nome"] == "Pje"
     assert p["qtd_movimentos"] >= 2
+
+
+# --------------------------------------------------------------------------- casos de borda
+
+
+def test_grau_ausente_vira_ni_e_entra_nas_juncoes(tmp_path):
+    sem_grau = doc("1", grau=None)
+    minusculo = doc("2", grau=" g1 ")
+    con, _ = montar(tmp_path, {"tjpi": [[sem_grau, minusculo]]})
+    graus = con.execute("SELECT numero_processo, grau FROM silver.processo ORDER BY 1").fetchall()
+    assert graus == [("1", "NI"), ("2", "G1")]
+    assert linhas(con, "SELECT * FROM gold.qualidade")[0]["sem_assunto"] == 0
+    assunto = con.execute("SELECT n_processos FROM gold.entradas_ano_assunto").fetchall()
+    assert assunto == [(2,)]
+    por_grau = con.execute(
+        "SELECT grau FROM gold.duracao WHERE recorte = 'tribunal+grau' ORDER BY 1"
+    ).fetchall()
+    assert por_grau == [("G1",), ("NI",)]
+
+
+def test_numero_do_processo_e_normalizado_antes_de_deduplicar(tmp_path):
+    formatado = doc("0000832-35.2018.4.01.3202", atualizacao="2023-01-01T00:00:00.000Z")
+    cru = doc(" 00008323520184013202 ", atualizacao="2024-01-01T00:00:00.000Z")
+    lixo = doc("sem número")
+    con, _ = montar(tmp_path, {"tjpi": [[formatado, cru, lixo]]})
+    numeros = con.execute("SELECT numero_processo FROM silver.processo").fetchall()
+    assert numeros == [("00008323520184013202",)]
+    q = linhas(con, "SELECT * FROM gold.qualidade")[0]
+    assert (q["documentos_sem_numero"], q["duplicados_descartados"]) == (1, 1)
+
+
+@pytest.mark.parametrize(
+    ("bruto", "esperado"),
+    [("201810291430", date(2018, 10, 29)), ("1540771200000", date(2018, 10, 29))],
+)
+def test_doze_digitos_e_compacto_treze_e_milissegundos(tmp_path, bruto, esperado):
+    from panorama_justica.bronze import ano_ajuizamento
+
+    con, _ = montar(tmp_path, {"tjpi": [[doc("1", ajuizamento=bruto)]]})
+    assert processo(con, "1")["data_ajuizamento"] == esperado
+    assert ano_ajuizamento(bruto) == esperado.year  # bronze e silver concordam
+
+
+def test_caminho_com_colchetes_e_acentos(tmp_path):
+    pasta = tmp_path / "teste [1]" / "Área"
+    pasta.mkdir(parents=True)
+    _con, contagens = montar(pasta, {"tjpi": [[doc("1")]]})
+    assert contagens["silver.processo"] == 1
+
+
+def test_wal_antigo_do_banco_e_descartado(tmp_path):
+    con, _ = montar(tmp_path, {"tjpi": [[doc("1")]]})
+    con.close()
+    (tmp_path / "p.duckdb.wal").write_bytes(b"wal velho e incompativel")
+    transformar(tmp_path / "bronze", tmp_path / "p.duckdb", data_referencia=REFERENCIA)
+    with duckdb.connect(str(tmp_path / "p.duckdb"), read_only=True) as con:
+        assert con.execute("SELECT count(*) FROM silver.processo").fetchone()[0] == 1
+
+
+def test_qualidade_com_tribunal_sem_processos_validos(tmp_path):
+    con, _ = montar(tmp_path, {"tjpi": [[doc("1")]], "tjma": [[doc("")]]})
+    q = {r["tribunal"]: r for r in linhas(con, "SELECT * FROM gold.qualidade")}
+    assert q["TJMA"]["processos"] == 0 and q["TJMA"]["documentos_sem_numero"] == 1
+    assert q["TJPI"]["processos"] == 1
+
+
+def test_baixado_sem_data_de_ajuizamento_fica_fora_da_duracao(tmp_path):
+    movimentos = [mov(22, "2020-04-20T00:00:00.000Z")]
+    con, _ = montar(tmp_path, {"tjpi": [[doc("1", ajuizamento=None, movimentos=movimentos)]]})
+    p = processo(con, "1")
+    assert (p["situacao"], p["duracao_dias"]) == ("baixado", None)
+    assert con.execute("SELECT count(*) FROM gold.duracao").fetchone()[0] == 0

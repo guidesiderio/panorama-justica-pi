@@ -164,8 +164,8 @@ WITH bronze AS (
     SELECT
         tribunal,
         count(*) AS documentos_bronze,
-        count(*) FILTER (nullif(trim(numero_processo), '') IS NULL) AS documentos_sem_numero,
-        count(DISTINCT id) AS ids_distintos
+        count(*) FILTER (silver.normalizar_numero(numero_processo) IS NULL)
+            AS documentos_sem_numero
     FROM bronze.documento
     GROUP BY tribunal
 ),

@@ -1,13 +1,14 @@
 -- Camada bronze: visão sobre os arquivos Parquet gravados pelo coletor.
 --
 -- Parâmetros (substituídos por panorama_justica.transformacao antes da execução):
---   {{caminho_bronze}}   literal SQL com o caminho da pasta bronze, com barras normais
---                        (ex.: 'C:/dados/bronze'). Os arquivos ficam em
---                        tribunal=<SIGLA>/ano_ajuizamento=<AAAA>/<coleta>-p<pagina>.parquet.
---   {{data_referencia}}  literal SQL do tipo DATE (ex.: DATE '2026-12-09'); datas
---                        posteriores a ela são tratadas como inválidas.
+--   {{arquivos_bronze}}  lista SQL com os caminhos dos Parquet da bronze, com barras normais
+--                        (ex.: ['C:/dados/bronze/tribunal=TJPI/ano_ajuizamento=2020/c-p000001.parquet']).
+--                        A lista é montada em Python, e não com glob, para caminhos com
+--                        colchetes funcionarem.
+--   {{data_referencia}}  (usado só a partir de 02_silver.sql)
 --
--- Para rodar à mão no CLI do DuckDB, troque os dois marcadores pelos valores desejados.
+-- Para rodar à mão no CLI do DuckDB, troque o marcador por um glob, ex.:
+-- 'data/bronze/**/*.parquet'.
 -- Todos os comandos usam CREATE OR REPLACE: rodar de novo dá o mesmo resultado.
 
 CREATE SCHEMA IF NOT EXISTS bronze;
@@ -32,7 +33,7 @@ SELECT
     coleta_id,
     coletado_em
 FROM read_parquet(
-    {{caminho_bronze}} || '/**/*.parquet',
+    {{arquivos_bronze}},
     hive_partitioning = true,
     union_by_name = true,
     hive_types = {'tribunal': VARCHAR, 'ano_ajuizamento': INTEGER}

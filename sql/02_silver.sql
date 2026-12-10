@@ -12,7 +12,8 @@
 
 -- Lê as datas do DataJud, que chegam em formatos diferentes conforme o tribunal:
 --   ISO 8601 ('2018-10-29T00:00:00.000Z'), compacto 'AAAAMMDDhhmmss' ('20181029000000'),
---   'AAAAMMDD' e milissegundos desde 1970 (12 ou 13 dígitos). Ilegível vira NULL.
+--   'AAAAMMDDhhmm', 'AAAAMMDD' e milissegundos desde 1970 (13 dígitos, ou seja, de 2001-09
+--   em diante). Ilegível vira NULL. Mesma regra de panorama_justica.bronze.interpretar_data.
 -- O fuso informado no texto ISO é ignorado: vale a data/hora como escrita (para contar
 -- dias isso basta).
 CREATE OR REPLACE MACRO silver.ler_data(texto) AS (
@@ -20,9 +21,11 @@ CREATE OR REPLACE MACRO silver.ler_data(texto) AS (
         WHEN texto IS NULL OR trim(texto) = '' THEN NULL
         WHEN regexp_full_match(trim(texto), '[0-9]{14}')
             THEN try_strptime(trim(texto), '%Y%m%d%H%M%S')
+        WHEN regexp_full_match(trim(texto), '[0-9]{12}')
+            THEN try_strptime(trim(texto), '%Y%m%d%H%M')
         WHEN regexp_full_match(trim(texto), '[0-9]{8}')
             THEN try_strptime(trim(texto), '%Y%m%d')
-        WHEN regexp_full_match(trim(texto), '[0-9]{12,13}')
+        WHEN regexp_full_match(trim(texto), '[0-9]{13}')
             THEN epoch_ms(TRY_CAST(trim(texto) AS BIGINT))
         ELSE TRY_CAST(trim(texto) AS TIMESTAMP)
     END
@@ -54,6 +57,16 @@ CREATE OR REPLACE MACRO silver.lista_json(doc, caminho) AS (
     END
 );
 
+-- Número do processo só com dígitos; vazio vira NULL.
+CREATE OR REPLACE MACRO silver.normalizar_numero(numero) AS (
+    nullif(regexp_replace(coalesce(numero, ''), '[^0-9]', '', 'g'), '')
+);
+
+-- Grau em maiúsculas; ausente vira 'NI' (não informado).
+CREATE OR REPLACE MACRO silver.normalizar_grau(grau) AS (
+    coalesce(upper(nullif(trim(grau), '')), 'NI')
+);
+
 ------------------------------------------------------------------------------------------
 -- Referência: movimentos que contam como baixa
 ------------------------------------------------------------------------------------------
@@ -78,13 +91,16 @@ SELECT * FROM (
 -- DataJud inclui classe e órgão julgador, e a mesma página pode ter sido coletada mais de
 -- uma vez. Fica o documento com a maior dataHoraUltimaAtualizacao; empate se resolve pelo
 -- maior @timestamp, depois pelo menor id e, por fim, pela coleta mais recente.
+-- O número é normalizado para só dígitos (a numeração CNJ às vezes vem com pontos e traço) e
+-- o grau para maiúsculas; grau ausente vira 'NI' (não informado), para não virar NULL nas
+-- junções nem se confundir com o "todos" dos GROUPING SETS da gold.
 -- Documentos sem número de processo não entram (contados em gold.qualidade).
 CREATE OR REPLACE TEMP TABLE escolhido AS
 WITH candidatos AS (
     SELECT
         tribunal,
-        numero_processo,
-        nullif(trim(grau), '') AS grau,
+        silver.normalizar_numero(numero_processo) AS numero_processo,
+        silver.normalizar_grau(grau) AS grau,
         id,
         documento,
         data_ajuizamento AS data_ajuizamento_texto,
@@ -92,7 +108,7 @@ WITH candidatos AS (
         silver.ler_data("timestamp") AS momento_indexacao,
         coletado_em
     FROM bronze.documento
-    WHERE nullif(trim(numero_processo), '') IS NOT NULL
+    WHERE silver.normalizar_numero(numero_processo) IS NOT NULL
 )
 SELECT
     row_number() OVER (ORDER BY tribunal, numero_processo, grau) AS chave,

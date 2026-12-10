@@ -40,6 +40,8 @@ análise de sobrevivência (Kaplan-Meier) para tratar a censura dos pendentes �
 **Decisão:** o mesmo processo pode ter vários documentos (o `id` inclui classe e órgão, e a
 coleta pode repetir páginas). Fica o de maior `dataHoraUltimaAtualizacao`, desempate por
 `@timestamp`, menor `id` e coleta mais recente.
+O número é reduzido a dígitos e o grau vai para maiúsculas; grau ausente vira `NI` (não
+informado) para não virar NULL nas junções nem se confundir com o "todos" da gold.
 **Motivo:** o documento atualizado por último reflete a situação atual do processo.
 
 ## 2026-12-09 — Gold com GROUPING SETS em vez de tabela por combinação

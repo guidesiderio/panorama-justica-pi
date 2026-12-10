@@ -61,10 +61,11 @@ hits
 - **Formato de data pode variar por tribunal.** Além do ISO 8601 da wiki, relatos de quem usa a
   API indicam `dataAjuizamento` no formato compacto `AAAAMMDDhhmmss` (ex.: `20181029000000`) em
   alguns tribunais; isso precisa ser confirmado na amostra real. O pipeline aceita os dois (e
-  `AAAAMMDD` e milissegundos) e trata o resto como data ausente.
+  `AAAAMMDDhhmm`, `AAAAMMDD` e milissegundos com 13 dígitos) e trata o resto como data ausente.
 - **O mesmo processo pode ter mais de um documento.** O `id` inclui classe, grau e órgão; se o
   processo muda de vara ou de classe, ou se aparece em outro grau, surgem documentos distintos.
-  A camada silver deduplica por tribunal + número + grau.
+  A camada silver deduplica por tribunal + número (só dígitos) + grau (maiúsculo; `NI` quando
+  ausente).
 - **`orgaoJulgador` é o órgão atual**, não necessariamente o de origem.
 - **Movimentos e assuntos podem faltar** ou vir vazios em parte dos processos.
 

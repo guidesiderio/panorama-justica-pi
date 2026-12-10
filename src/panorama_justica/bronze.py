@@ -37,15 +37,16 @@ ESQUEMA_BRONZE = pa.schema(
     ]
 )
 
-_COMPACTA = re.compile(r"^(\d{4})(\d{2})(\d{2})(\d{2})?(\d{2})?(\d{2})?$")
+_COMPACTA = re.compile(r"^(\d{4})(\d{2})(\d{2})(?:(\d{2})(\d{2})(\d{2})?)?$")
 
 
 def interpretar_data(valor: Any) -> datetime | None:
     """Lê as datas do DataJud, que chegam em formatos diferentes por tribunal.
 
     Aceita ISO 8601 (``2018-10-29T00:00:00.000Z``), o formato compacto
-    ``AAAAMMDDhhmmss`` (``20181029000000``) ou ``AAAAMMDD``, e milissegundos
-    desde a época (inteiro). Devolve ``None`` para valores ilegíveis.
+    ``AAAAMMDDhhmmss`` (``20181029000000``), ``AAAAMMDDhhmm`` ou ``AAAAMMDD``, e
+    milissegundos desde a época (inteiro ou texto de 13 dígitos). Devolve ``None`` para
+    valores ilegíveis. É a mesma regra da macro ``silver.ler_data``.
     """
     if valor is None or valor == "":
         return None
@@ -57,6 +58,8 @@ def interpretar_data(valor: Any) -> datetime | None:
     if not isinstance(valor, str):
         return None
     texto = valor.strip()
+    if re.fullmatch(r"\d{13}", texto):
+        return interpretar_data(int(texto))
     compacta = _COMPACTA.match(texto)
     try:
         if compacta:

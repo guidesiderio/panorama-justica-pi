@@ -88,7 +88,7 @@ def cmd_transformar(args: argparse.Namespace, caminhos: Caminhos) -> int:
 
     try:
         contagens = transformar(caminhos.bronze, caminhos.banco, data_referencia=args.referencia)
-    except FileNotFoundError as exc:
+    except (FileNotFoundError, PermissionError) as exc:
         log.error("%s", exc)
         return 1
     for tabela, linhas in contagens.items():

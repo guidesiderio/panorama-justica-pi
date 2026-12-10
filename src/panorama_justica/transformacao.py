@@ -71,11 +71,12 @@ def transformar(
     falha no meio não deixa o banco pela metade. ``data_referencia`` (padrão: hoje, UTC)
     é o teto para datas válidas; fixá-la torna o resultado reprodutível.
     """
-    if not any(bronze.rglob("*.parquet")):
+    arquivos = sorted(bronze.resolve().rglob("*.parquet"))
+    if not arquivos:
         raise FileNotFoundError(f"Nenhum Parquet na bronze em {bronze}; rode a coleta antes")
     referencia = data_referencia or datetime.now(UTC).date()
     parametros = {
-        "caminho_bronze": _literal_texto(bronze.resolve().as_posix()),
+        "arquivos_bronze": "[" + ", ".join(_literal_texto(a.as_posix()) for a in arquivos) + "]",
         "data_referencia": f"DATE '{referencia.isoformat()}'",
     }
     banco.parent.mkdir(parents=True, exist_ok=True)
@@ -90,5 +91,14 @@ def transformar(
             con.execute(sql)
         contagens = tabelas_geradas(con)
         con.execute("CHECKPOINT")
-    os.replace(temporario, banco)
+    # Um .wal antigo do banco anterior não combina com o arquivo novo e impediria a abertura.
+    banco.with_name(banco.name + ".wal").unlink(missing_ok=True)
+    try:
+        os.replace(temporario, banco)
+    except PermissionError as exc:
+        raise PermissionError(
+            f"Não consegui substituir {banco}: o arquivo está aberto em outro programa "
+            f"(notebook, CLI do DuckDB). Feche as conexões e rode de novo; a carga nova está "
+            f"em {temporario}."
+        ) from exc
     return contagens
