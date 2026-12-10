@@ -21,7 +21,7 @@ Entradas mais recentes no topo.
   - Erro 401/403 não leva mais o corpo da resposta (que cita o id da chave) para o log.
   - Pequenos: o cursor não recua de vez quando a reabertura vem vazia; `total_estimado`
     renovado a cada execução; rótulos de grau e classe no relatório.
-- 96 testes, ruff e actionlint limpos; CI verde. Rodei o workflow mensal à mão: a chave foi
+- 95 testes, ruff e actionlint limpos; CI verde. Rodei o workflow mensal à mão: a chave foi
   recusada e ele terminou verde, com aviso, como planejado.
 
 **Pela metade / bloqueado**
