@@ -1,4 +1,4 @@
-# Panorama da Justi�a do Piau� com dados p�blicos
+# Panorama da Justiça do Piauí com dados públicos
 
 Projeto pessoal do Guilherme (aluno de Ciência da Computação na UFPI, estagiário no TJ-PI, interesse em engenharia de dados, IA e concurso de TI em tribunal). Foi criado pela fábrica de projetos (`../fabrica-de-projetos`), que roda sessões autônomas do Claude Code neste repositório. O objetivo, o escopo e a lista de tarefas estão em `docs/PLANO.md`.
 
