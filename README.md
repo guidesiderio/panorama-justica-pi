@@ -4,6 +4,9 @@ Pipeline de dados de ponta a ponta com a API Pública do DataJud (CNJ): coleta e
 metadados de processos do TJ-PI, do TJ-MA e do TJ-CE, armazenamento em Parquet, transformação
 no DuckDB (camadas bronze, silver e gold) e um painel estático.
 
+**Painel publicado:** https://panorama-justica-pi.vercel.app (por enquanto com dados
+sintéticos, marcados com um carimbo de "dados de exemplo"; ver a situação abaixo).
+
 ## Pergunta que responde
 
 - Quanto tempo um processo leva no TJ-PI, do ajuizamento à baixa, comparado ao TJ-MA e ao TJ-CE,
@@ -27,7 +30,8 @@ flowchart LR
     DUCK -->|sql/02_silver.sql<br/>dedup, datas, baixa| SI[silver]
     SI -->|sql/03_gold.sql<br/>métricas| GO[gold]
     GO -->|panorama exportar| JS[JSON em web/public/dados]
-    JS --> WEB[painel estático]
+    JS -->|fetch| WEB["painel React + Observable Plot<br/>(web/, Vite)"]
+    WEB -->|vercel deploy| VER[Vercel]
 ```
 
 Camadas no DuckDB:
@@ -67,6 +71,25 @@ uv run panorama --dados data/exemplo exportar
 A coleta grava um checkpoint por tribunal e período em `data/checkpoints/`; rodar de novo o
 mesmo comando continua de onde parou (inclusive com `--max` maior). Os dados ficam em `data/`,
 fora do git.
+
+### Painel (`web/`)
+
+Pré-requisito: Node.js 24.
+
+```bash
+cd web
+npm ci
+npm run dev        # http://localhost:5173, lê web/public/dados/*.json
+npm test           # Vitest: seleções, filtros na URL, textos e formatação
+npm run lint && npm run build
+vercel deploy --prod --yes   # publica (projeto já ligado em web/.vercel)
+```
+
+O painel tem quatro seções (duração até a baixa, entradas, órgãos julgadores, processo
+eletrônico) e a página "Sobre os dados". Os filtros de tribunal, grau, classe e anos ficam no
+endereço (`#/?t=TJPI,TJMA&g=G1`), então um recorte pode ser compartilhado por link. Cada
+gráfico tem a tabela com os números logo abaixo, e o tema segue o sistema (ou a escolha do
+visitante).
 
 O formato dos documentos da API e da camada bronze está em [`docs/dados.md`](docs/dados.md).
 Decisões técnicas em [`docs/DECISOES.md`](docs/DECISOES.md).
