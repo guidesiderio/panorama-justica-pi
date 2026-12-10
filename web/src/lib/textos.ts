@@ -1,7 +1,7 @@
 // Frases geradas a partir dos dados, para o texto de cada seção acompanhar os filtros.
 
 import { diasPorExtenso, formatarDias, formatarPercentual, siglaLegivel } from './formato'
-import type { Duracao } from './tipos'
+import type { Duracao, Filtros } from './tipos'
 import type { ParticipacaoAno, PontoAno } from './dados'
 
 function listar(partes: string[]): string {
@@ -72,4 +72,25 @@ export function fraseEletronico(pontos: ParticipacaoAno[], limiar = 0.9): string
   }
   if (partes.length === 0) return ''
   return `Entre os processos que informam o formato, ${listar(partes)}.`
+}
+
+export type DimensaoFiltro = 'grau' | 'classe' | 'ano'
+
+const NOMES_FILTRO: Record<DimensaoFiltro, string> = { grau: 'grau', classe: 'classe', ano: 'anos' }
+
+/**
+ * Aviso para quando o visitante escolheu um filtro que o gráfico não sabe dividir.
+ * Só fala dos filtros realmente ativos; devolve null se nenhum se aplica.
+ */
+export function avisoFiltros(filtros: Filtros, naoSeAplica: DimensaoFiltro[], anosTodos?: [number, number]): string | null {
+  const ativos = naoSeAplica.filter((d) => {
+    if (d === 'grau') return filtros.grau != null
+    if (d === 'classe') return filtros.classe != null
+    return anosTodos != null && (filtros.anoDe !== anosTodos[0] || filtros.anoAte !== anosTodos[1])
+  })
+  if (ativos.length === 0) return null
+  const nomes = listar(ativos.map((d) => NOMES_FILTRO[d]))
+  return ativos.length === 1
+    ? `O filtro de ${nomes} não se aplica a este gráfico, que usa todos os valores.`
+    : `Os filtros de ${nomes} não se aplicam a este gráfico, que usa todos os valores.`
 }

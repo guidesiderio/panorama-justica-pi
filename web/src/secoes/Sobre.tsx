@@ -70,8 +70,9 @@ export function Sobre({ meta }: { meta: Meta }) {
           <h3>Limitações</h3>
           <ul className="limitacoes">
             <li>
-              <strong>Amostra, não censo.</strong> A coleta pega uma parte dos processos de cada tribunal; volumes
-              absolutos não se comparam entre tribunais.
+              <strong>Amostra, não censo, e não sorteada.</strong> A coleta pega os primeiros documentos de cada
+              tribunal na ordem de indexação do DataJud (<code>@timestamp</code>), até um limite. Volumes absolutos
+              não se comparam entre tribunais, e essa ordem pode favorecer processos indexados há mais tempo.
             </li>
             <li>
               <strong>Pendentes ficam de fora da duração.</strong> A mediana usa só processos baixados; nos anos

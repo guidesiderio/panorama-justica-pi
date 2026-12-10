@@ -8,7 +8,7 @@ import { participacaoEletronica, participacaoSistemas, type FatiaSistema, type P
 import { formatarNumero, formatarPercentual, siglaLegivel } from '../lib/formato'
 import { anoBR, base, corTribunais } from '../lib/plot'
 import type { Paleta } from '../lib/tema'
-import { fraseEletronico } from '../lib/textos'
+import { avisoFiltros, fraseEletronico } from '../lib/textos'
 import type { Dados, Filtros } from '../lib/tipos'
 
 interface Props {
@@ -107,7 +107,13 @@ export function SecaoEletronico({ dados, filtros, paleta }: Props) {
         <Bloco
           titulo={`Participação de processos eletrônicos por ano, ${filtros.anoDe}–${filtros.anoAte}`}
           texto="Fração dos processos ajuizados no ano cujo formato é eletrônico. A linha tracejada marca 90%."
-          nota="Só entram processos que informam o formato. O formato e o sistema são os do momento da coleta, não os do ajuizamento: um processo físico digitalizado depois aparece como eletrônico."
+          nota={
+            <>
+              Só entram processos que informam o formato. O formato e o sistema são os do momento da coleta, não os do
+              ajuizamento: um processo físico digitalizado depois aparece como eletrônico.{' '}
+              {avisoFiltros(filtros, ['grau', 'classe'])}
+            </>
+          }
         >
           <Legenda tribunais={filtros.tribunais} paleta={paleta} />
           <Grafico construir={construirParticipacao} rotulo="Participação de processos eletrônicos por ano e tribunal" alturaMinima={280} />
@@ -126,6 +132,7 @@ export function SecaoEletronico({ dados, filtros, paleta }: Props) {
         <Bloco
           titulo={`Sistema processual, ${filtros.anoDe}–${filtros.anoAte}`}
           texto="Parte dos processos de cada tribunal em cada sistema (PJe, SAJ, Themis etc.)."
+          nota={avisoFiltros(filtros, ['grau', 'classe'])}
         >
           <Grafico construir={construirSistemas} rotulo="Participação de cada sistema processual por tribunal" alturaMinima={200} />
           <TabelaDados

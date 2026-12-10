@@ -15,7 +15,7 @@ import {
 } from '../lib/formato'
 import { anoBR, base, corTribunais, encurtar, numeroBR } from '../lib/plot'
 import type { Paleta } from '../lib/tema'
-import { fraseDuracao } from '../lib/textos'
+import { avisoFiltros, fraseDuracao } from '../lib/textos'
 import type { Dados, Duracao, Filtros } from '../lib/tipos'
 
 interface Props {
@@ -23,6 +23,7 @@ interface Props {
   filtros: Filtros
   paleta: Paleta
   anoIncompleto: number | null
+  anosTodos: [number, number]
 }
 
 function dicaDuracao(d: Duracao): string {
@@ -34,7 +35,7 @@ function dicaDuracao(d: Duracao): string {
   ].join('\n')
 }
 
-export function SecaoDuracao({ dados, filtros, paleta, anoIncompleto }: Props) {
+export function SecaoDuracao({ dados, filtros, paleta, anoIncompleto, anosTodos }: Props) {
   const resumo = useMemo(() => duracaoResumo(dados.duracao, filtros), [dados.duracao, filtros])
   const porAno = useMemo(() => duracaoPorAno(dados.duracao, filtros), [dados.duracao, filtros])
   const porClasse = useMemo(() => duracaoPorClasse(dados.duracao, filtros), [dados.duracao, filtros])
@@ -100,7 +101,7 @@ export function SecaoDuracao({ dados, filtros, paleta, anoIncompleto }: Props) {
           y: { label: '↑ mediana (dias)', grid: true, tickFormat: numeroBR, zero: true },
           color: cor,
           marks: [
-            anoIncompleto != null
+            anoIncompleto != null && anoIncompleto >= filtros.anoDe && anoIncompleto <= filtros.anoAte
               ? Plot.rectX([anoIncompleto], {
                   x1: (a: number) => a - 0.5,
                   x2: (a: number) => a + 0.5,
@@ -122,7 +123,7 @@ export function SecaoDuracao({ dados, filtros, paleta, anoIncompleto }: Props) {
         }),
       )
     },
-    [porAno, paleta, cor, anoIncompleto],
+    [porAno, paleta, cor, anoIncompleto, filtros.anoDe, filtros.anoAte],
   )
 
   const construirClasse = useCallback(
@@ -168,25 +169,48 @@ export function SecaoDuracao({ dados, filtros, paleta, anoIncompleto }: Props) {
       pergunta="Do ajuizamento à baixa definitiva, nos processos que já terminaram."
     >
       <div className="destaques">
-        {resumo.map((d) => (
-          <div key={d.tribunal} className="destaque" style={{ borderColor: paleta.tribunal(d.tribunal) }}>
-            <p className="destaque-tribunal">{siglaLegivel(d.tribunal)}</p>
-            <p className="destaque-numero">{diasPorExtenso(d.mediana_dias_baixa).replace(/^cerca de /, '')}</p>
-            <p className="destaque-legenda">
-              mediana de {formatarDias(d.mediana_dias_baixa)} até a baixa
-              <br />
-              {formatarPercentual(d.taxa_baixa)} dos {formatarNumero(d.n_processos)} processos já foram baixados
-            </p>
-          </div>
-        ))}
+        {filtros.tribunais.map((t) => {
+          const d = resumo.find((r) => r.tribunal === t)
+          return (
+            <div key={t} className="destaque" style={{ borderColor: paleta.tribunal(t) }}>
+              <p className="destaque-tribunal">{siglaLegivel(t)}</p>
+              {d && d.mediana_dias_baixa != null ? (
+                <>
+                  <p className="destaque-numero">{diasPorExtenso(d.mediana_dias_baixa).replace(/^cerca de /, '')}</p>
+                  <p className="destaque-legenda">
+                    mediana de {formatarDias(d.mediana_dias_baixa)} até a baixa
+                    <br />
+                    {formatarPercentual(d.taxa_baixa)} dos {formatarNumero(d.n_processos)} processos já foram baixados
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="destaque-numero destaque-sem-dado">sem dado</p>
+                  <p className="destaque-legenda">
+                    {d ? 'nenhum processo baixado neste recorte' : 'esta classe não está entre as exportadas deste tribunal'}
+                  </p>
+                </>
+              )}
+            </div>
+          )
+        })}
       </div>
+      <p className="nota nota-topo">
+        Todos os anos de ajuizamento da amostra entram nestes números
+        {avisoFiltros(filtros, ['ano'], anosTodos) ? '; o filtro de anos vale para as séries por ano, abaixo.' : '.'}
+      </p>
       <p className="lide">{fraseDuracao(resumo)}</p>
 
       <div className="grade-blocos">
         <Bloco
           titulo={`Duração até a baixa, por tribunal${recorteTexto ? ` · ${recorteTexto}` : ''}`}
           texto="O traço marca a mediana; a faixa vai do 1º ao 3º quartil, onde está a metade central dos processos baixados."
-          nota="Só entram processos com baixa definitiva (TPU 22) ou arquivamento definitivo (TPU 246). Os pendentes não têm duração final e aparecem na tabela pela idade."
+          nota={
+            <>
+              Só entram processos com baixa definitiva (TPU 22) ou arquivamento definitivo (TPU 246). Os pendentes não
+              têm duração final e aparecem na tabela pela idade. {avisoFiltros(filtros, ['ano'], anosTodos)}
+            </>
+          }
         >
           <Legenda tribunais={comMediana.map((d) => d.tribunal)} paleta={paleta} />
           <Grafico construir={construirIntervalo} rotulo="Duração mediana e quartis por tribunal" alturaMinima={140} />
@@ -213,7 +237,7 @@ export function SecaoDuracao({ dados, filtros, paleta, anoIncompleto }: Props) {
               Atenção: nos anos recentes só os processos rápidos já terminaram, então a mediana cai por construção
               (censura à direita); compare a taxa de baixa na tabela antes de concluir que a justiça ficou mais rápida.
               {anoIncompleto != null && ` A faixa cinza marca ${anoIncompleto}, ano ainda em curso.`}
-              {filtros.classe != null && ' Este gráfico não se divide por classe; o filtro de classe não se aplica.'}
+              {avisoFiltros(filtros, ['classe']) && ` ${avisoFiltros(filtros, ['classe'])}`}
             </>
           }
         >
@@ -236,7 +260,12 @@ export function SecaoDuracao({ dados, filtros, paleta, anoIncompleto }: Props) {
       <Bloco
         titulo={`Mediana da duração por classe processual${filtros.grau ? ` · ${nomeGrau(filtros.grau)}` : ''}`}
         texto="As classes mais frequentes somando os tribunais escolhidos, da mais lenta para a mais rápida."
-        nota="Classes fora das 15 mais frequentes de cada tribunal não entram na exportação."
+        nota={
+          <>
+            Classes fora das 15 mais frequentes de cada tribunal não entram na exportação.{' '}
+            {avisoFiltros(filtros, ['classe', 'ano'], anosTodos)}
+          </>
+        }
       >
         <Legenda tribunais={filtros.tribunais} paleta={paleta} />
         <Grafico construir={construirClasse} rotulo="Mediana da duração por classe e tribunal" alturaMinima={320} />

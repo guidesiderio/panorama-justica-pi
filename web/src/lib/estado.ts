@@ -34,8 +34,15 @@ export interface Rota {
   filtros: Partial<Filtros>
 }
 
-/** Lê "#/sobre" ou "#/?t=TJPI,TJMA&g=G1&c=7&de=2016&ate=2024". Valores inválidos são ignorados. */
-export function lerHash(hash: string, validos?: { tribunais: string[]; anos: number[] }): Rota {
+export interface Validos {
+  tribunais: string[]
+  anos: number[]
+  graus?: string[]
+  classes?: number[]
+}
+
+/** Lê "#/sobre" ou "#/?t=...". Valores inválidos ou fora de `validos` são ignorados. */
+export function lerHash(hash: string, validos?: Validos): Rota {
   const semCerquilha = hash.replace(/^#/, '')
   const [caminho, consulta = ''] = semCerquilha.split('?')
   const pagina: Pagina = caminho.replace(/^\/+/, '') === 'sobre' ? 'sobre' : 'painel'
@@ -48,9 +55,11 @@ export function lerHash(hash: string, validos?: { tribunais: string[]; anos: num
     if (lista.length > 0) filtros.tribunais = ordenarTribunais(lista)
   }
   const g = p.get('g')
-  if (g && /^[A-Z0-9]+$/.test(g)) filtros.grau = g
+  if (g && /^[A-Z0-9]+$/.test(g) && (!validos?.graus || validos.graus.includes(g))) filtros.grau = g
   const c = Number(p.get('c'))
-  if (p.has('c') && Number.isInteger(c) && c > 0) filtros.classe = c
+  if (p.has('c') && Number.isInteger(c) && c > 0 && (!validos?.classes || validos.classes.includes(c))) {
+    filtros.classe = c
+  }
 
   const ano = (chave: string) => {
     const v = Number(p.get(chave))
@@ -70,9 +79,12 @@ export function lerHash(hash: string, validos?: { tribunais: string[]; anos: num
   return { pagina, filtros }
 }
 
-/** Escreve só o que difere dos filtros iniciais, para o link ficar curto. */
+/**
+ * Escreve só o que difere dos filtros iniciais, para o link ficar curto. A página "sobre" também
+ * leva os filtros, para que voltar ao painel pelo menu não perca o recorte.
+ */
 export function escreverHash(pagina: Pagina, filtros: Filtros, iniciais: Filtros): string {
-  if (pagina === 'sobre') return '#/sobre'
+  const caminho = pagina === 'sobre' ? '#/sobre' : '#/'
   const p = new URLSearchParams()
   const mesmaLista = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
   if (!mesmaLista(ordenarTribunais(filtros.tribunais), iniciais.tribunais)) p.set('t', filtros.tribunais.join(','))
@@ -81,5 +93,10 @@ export function escreverHash(pagina: Pagina, filtros: Filtros, iniciais: Filtros
   if (filtros.anoDe !== iniciais.anoDe) p.set('de', String(filtros.anoDe))
   if (filtros.anoAte !== iniciais.anoAte) p.set('ate', String(filtros.anoAte))
   const consulta = p.toString().replace(/%2C/g, ',')
-  return consulta ? `#/?${consulta}` : '#/'
+  return consulta ? `${caminho}?${consulta}` : caminho
+}
+
+/** Tira a classe escolhida se ela não existir no novo recorte (outro grau ou outros tribunais). */
+export function normalizarFiltros(filtros: Filtros, classesValidas: number[]): Filtros {
+  return filtros.classe != null && !classesValidas.includes(filtros.classe) ? { ...filtros, classe: null } : filtros
 }

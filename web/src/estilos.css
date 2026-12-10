@@ -320,7 +320,7 @@ select {
   border-radius: 999px;
   border: 1px solid var(--eixo);
   background: transparent;
-  color: var(--tinta-3);
+  color: var(--tinta-2);
   cursor: pointer;
   transition:
     background 0.15s,
@@ -766,4 +766,12 @@ th {
   margin: 10px 0 2px;
   padding-bottom: 2px;
   border-bottom: 1px solid var(--grade);
+}
+
+.destaque-sem-dado {
+  color: var(--tinta-3);
+  font-style: italic;
+}
+.nota-topo {
+  margin: -12px 0 24px;
 }

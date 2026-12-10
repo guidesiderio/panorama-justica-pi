@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anoIncompleto, escreverHash, filtrosIniciais, lerHash } from './estado'
+import { anoIncompleto, escreverHash, filtrosIniciais, lerHash, normalizarFiltros } from './estado'
 import type { Dados, Filtros } from './tipos'
 
 const iniciais: Filtros = { tribunais: ['TJPI', 'TJMA', 'TJCE'], grau: null, classe: null, anoDe: 2015, anoAte: 2026 }
@@ -42,11 +42,29 @@ describe('hash da URL', () => {
   it('reconhece a página sobre', () => {
     expect(escreverHash('sobre', iniciais, iniciais)).toBe('#/sobre')
     expect(lerHash('#/sobre').pagina).toBe('sobre')
+    const f: Filtros = { ...iniciais, grau: 'G1' }
+    expect(escreverHash('sobre', f, iniciais)).toBe('#/sobre?g=G1')
+    expect(lerHash('#/sobre?g=G1')).toEqual({ pagina: 'sobre', filtros: { grau: 'G1' } })
     expect(lerHash('').pagina).toBe('painel')
   })
 
   it('ignora valores inválidos, limita anos ao disponível e corrige intervalo invertido', () => {
     const r = lerHash('#/?t=TJXX,<script>,TJMA&g=g1&c=-3&de=2030&ate=1990', validos)
     expect(r.filtros).toEqual({ tribunais: ['TJMA'], anoDe: 2015, anoAte: 2026 })
+  })
+})
+
+describe('validação contra os valores existentes', () => {
+  it('descarta grau e classe que não existem nos dados', () => {
+    const v = { ...validos, graus: ['G1', 'JE'], classes: [7, 1116] }
+    expect(lerHash('#/?g=XX&c=999', v).filtros).toEqual({})
+    expect(lerHash('#/?g=JE&c=7', v).filtros).toEqual({ grau: 'JE', classe: 7 })
+  })
+
+  it('normalizarFiltros tira a classe que saiu do recorte', () => {
+    const f: Filtros = { ...iniciais, classe: 7 }
+    expect(normalizarFiltros(f, [7, 8])).toBe(f)
+    expect(normalizarFiltros(f, [8]).classe).toBeNull()
+    expect(normalizarFiltros(iniciais, []).classe).toBeNull()
   })
 })

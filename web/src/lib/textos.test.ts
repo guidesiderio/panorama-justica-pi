@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fraseDuracao, fraseEletronico, fraseEntradas } from './textos'
+import { fraseDuracao, fraseEletronico, fraseEntradas, avisoFiltros } from './textos'
 import type { Duracao } from './tipos'
 
 const d = (tribunal: string, mediana: number | null): Duracao => ({
@@ -70,6 +70,22 @@ describe('fraseEletronico', () => {
     })
     expect(fraseEletronico([p('TJPI', 2015, 0.5), p('TJPI', 2016, 0.95), p('TJMA', 2016, 0.7)])).toBe(
       'Entre os processos que informam o formato, o TJ-PI passou de 90% em 2016 e o TJ-MA não chegou a 90% no período.',
+    )
+  })
+})
+
+describe('avisoFiltros', () => {
+  const base = { tribunais: ['TJPI'], grau: null, classe: null, anoDe: 2015, anoAte: 2026 }
+  it('fica calado sem filtro ativo', () => {
+    expect(avisoFiltros(base, ['grau', 'classe', 'ano'], [2015, 2026])).toBeNull()
+  })
+  it('cita só os filtros ativos que o gráfico ignora', () => {
+    expect(avisoFiltros({ ...base, grau: 'G1' }, ['classe'])).toBeNull()
+    expect(avisoFiltros({ ...base, grau: 'G1' }, ['grau', 'classe'])).toBe(
+      'O filtro de grau não se aplica a este gráfico, que usa todos os valores.',
+    )
+    expect(avisoFiltros({ ...base, classe: 7, anoDe: 2020 }, ['classe', 'ano'], [2015, 2026])).toBe(
+      'Os filtros de classe e anos não se aplicam a este gráfico, que usa todos os valores.',
     )
   })
 })

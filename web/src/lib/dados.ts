@@ -64,11 +64,19 @@ export interface OpcaoClasse {
   n_processos: number
 }
 
-/** Classes com duração calculada (top N de cada tribunal), da mais frequente para a menos. */
-export function classesDisponiveis(duracao: Duracao[]): OpcaoClasse[] {
+/**
+ * Classes com duração calculada (top N de cada tribunal), da mais frequente para a menos.
+ * Com `recorte`, só as que existem em ao menos um dos tribunais escolhidos, no grau escolhido.
+ */
+export function classesDisponiveis(
+  duracao: Duracao[],
+  recorte?: { tribunais: Sigla[]; grau: string | null },
+): OpcaoClasse[] {
+  const recorteGold: Recorte = recorte?.grau != null ? 'tribunal+grau+classe' : 'tribunal+classe'
   const porCodigo = new Map<number, OpcaoClasse>()
   for (const d of duracao) {
-    if (d.recorte !== 'tribunal+classe' || d.classe_codigo == null) continue
+    if (d.recorte !== recorteGold || d.classe_codigo == null) continue
+    if (recorte && (!recorte.tribunais.includes(d.tribunal) || (recorte.grau != null && d.grau !== recorte.grau))) continue
     const atual = porCodigo.get(d.classe_codigo)
     if (atual) {
       atual.n_processos += d.n_processos
@@ -123,7 +131,10 @@ export function duracaoPorAno(duracao: Duracao[], filtros: Filtros): Duracao[] {
         d.ano_ajuizamento >= filtros.anoDe &&
         d.ano_ajuizamento <= filtros.anoAte,
     )
-    .sort((a, b) => a.tribunal.localeCompare(b.tribunal) || (a.ano_ajuizamento ?? 0) - (b.ano_ajuizamento ?? 0))
+    .sort((a, b) => {
+      const ordem = ordenarTribunais(filtros.tribunais)
+      return ordem.indexOf(a.tribunal) - ordem.indexOf(b.tribunal) || (a.ano_ajuizamento ?? 0) - (b.ano_ajuizamento ?? 0)
+    })
 }
 
 /**

@@ -8,7 +8,7 @@ import { entradasPorAno, rankingPorAno, type CelulaRanking, type PontoAno } from
 import { formatarNumero, nomeGrau, siglaLegivel } from '../lib/formato'
 import { anoBR, base, corTribunais, encurtar, numeroBR } from '../lib/plot'
 import type { Paleta } from '../lib/tema'
-import { fraseEntradas } from '../lib/textos'
+import { avisoFiltros, fraseEntradas } from '../lib/textos'
 import type { Dados, Filtros, Sigla } from '../lib/tipos'
 
 interface Props {
@@ -75,16 +75,21 @@ export function SecaoEntradas({ dados, filtros, paleta, anoIncompleto }: Props) 
       if (ranking.length === 0) return null
       const estreito = largura < 440
       const nomes = [...new Map(ranking.map((c) => [c.codigo, c.nome])).values()]
+      const nAnos = new Set(ranking.map((c) => c.ano)).size
+      const margemEsquerda = estreito ? 150 : 230
+      // Em bandas estreitas, "2015" vira "’15" para os rótulos não se sobreporem.
+      const anoCurto = (largura - margemEsquerda) / Math.max(nAnos, 1) < 34
+      const formatoAno = (a: number) => (anoCurto ? `’${String(a).slice(2)}` : String(a))
       const rotulos = new Map(ranking.map((c) => [c.nome, `${c.posicao}. ${encurtar(c.nome, estreito ? 20 : 32)}`]))
       const dica = (c: CelulaRanking) =>
         `${c.nome}\n${c.ano}${c.ano === anoIncompleto ? ' (parcial)' : ''}: ${formatarNumero(c.n_processos)} processos\nNo período: ${formatarNumero(c.total)}`
       return Plot.plot(
         base(paleta, largura, {
           height: 36 + nomes.length * 30,
-          marginLeft: estreito ? 150 : 230,
+          marginLeft: margemEsquerda,
           marginRight: 4,
           padding: 0.06,
-          x: { label: null, tickFormat: anoBR, axis: 'top', type: 'band' },
+          x: { label: null, tickFormat: formatoAno, axis: 'top', type: 'band' },
           y: { label: null, domain: nomes, tickFormat: (n: string) => rotulos.get(n) ?? n },
           color: { type: 'linear', range: paleta.rampa(tribunal), zero: true },
           marks: [
@@ -113,8 +118,10 @@ export function SecaoEntradas({ dados, filtros, paleta, anoIncompleto }: Props) 
           texto="Contagem de processos da amostra coletada, pelo ano em que entraram."
           nota={
             <>
-              A amostra tem tamanho fixo por tribunal, então a comparação de volume entre tribunais não vale como
-              comparação de demanda; leia a forma da curva de cada um.
+              A amostra tem tamanho fixo por tribunal e não é um sorteio: a coleta pega os primeiros documentos na
+              ordem de indexação do DataJud. Volumes não se comparam entre tribunais e a forma da curva pode refletir
+              essa ordem, não só a demanda.{' '}
+              {avisoFiltros(filtros, ['classe'])}
               {anoIncompleto != null && ` O trecho tracejado chega a ${anoIncompleto}, ano ainda incompleto.`}
             </>
           }
@@ -139,7 +146,12 @@ export function SecaoEntradas({ dados, filtros, paleta, anoIncompleto }: Props) 
         <Bloco
           titulo={`As 10 ${dimensao} mais frequentes · ${siglaLegivel(tribunal)}, ${filtros.anoDe}–${filtros.anoAte}`}
           texto="Quanto mais escura a célula, mais processos daquela linha entraram no ano."
-          nota="Classes e assuntos seguem as Tabelas Processuais Unificadas (TPU) do CNJ; um processo pode ter mais de um assunto. O filtro de grau não se aplica aqui."
+          nota={
+            <>
+              Classes e assuntos seguem as Tabelas Processuais Unificadas (TPU) do CNJ; um processo pode ter mais de um
+              assunto. {avisoFiltros(filtros, ['grau', 'classe'])}
+            </>
+          }
         >
           <div className="seletores">
             <div className="segmentado" role="group" aria-label="Dimensão">

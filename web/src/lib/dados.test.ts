@@ -113,6 +113,19 @@ describe('duracaoPorAno', () => {
     expect(comGrau).toHaveLength(1)
     expect(comGrau[0].recorte).toBe('tribunal+grau+ano')
   })
+
+  it('segue a ordem fixa dos tribunais (Piauí primeiro)', () => {
+    const linhas = [
+      dur({ recorte: 'tribunal+ano', tribunal: 'TJCE', ano_ajuizamento: 2016 }),
+      dur({ recorte: 'tribunal+ano', tribunal: 'TJPI', ano_ajuizamento: 2017 }),
+      dur({ recorte: 'tribunal+ano', tribunal: 'TJPI', ano_ajuizamento: 2016 }),
+    ]
+    expect(duracaoPorAno(linhas, filtros()).map((d) => `${d.tribunal}${d.ano_ajuizamento}`)).toEqual([
+      'TJPI2016',
+      'TJPI2017',
+      'TJCE2016',
+    ])
+  })
 })
 
 describe('duracaoPorClasse', () => {
@@ -142,6 +155,17 @@ describe('classesDisponiveis', () => {
       { codigo: 7, nome: 'Procedimento Comum', n_processos: 20 },
       { codigo: 1116, nome: 'Classe 1116', n_processos: 15 },
     ])
+  })
+
+  it('com recorte, fica só com classes dos tribunais e do grau escolhidos', () => {
+    const linhas = [
+      dur({ recorte: 'tribunal+classe', tribunal: 'TJMA', classe_codigo: 7, n_processos: 10 }),
+      dur({ recorte: 'tribunal+classe', classe_codigo: 1116, n_processos: 15 }),
+      dur({ recorte: 'tribunal+grau+classe', grau: 'G1', classe_codigo: 99, n_processos: 3 }),
+      dur({ recorte: 'tribunal+grau+classe', grau: 'JE', classe_codigo: 436, n_processos: 4 }),
+    ]
+    expect(classesDisponiveis(linhas, { tribunais: ['TJPI'], grau: null }).map((c) => c.codigo)).toEqual([1116])
+    expect(classesDisponiveis(linhas, { tribunais: ['TJPI', 'TJMA'], grau: 'G1' }).map((c) => c.codigo)).toEqual([99])
   })
 })
 
