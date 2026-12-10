@@ -1,2 +1,2 @@
-REVISAR
-Tudo o que não depende da chave do DataJud está pronto (pipeline, painel publicado, atualização mensal e relatório); coleta real e achados esperam uma chave válida do CNJ.
+BLOQUEADO
+Pipeline, painel (dados sintéticos) e atualização mensal prontos; a coleta real espera uma chave válida do DataJud (ver PENDENCIAS-PARA-VOCE.md).

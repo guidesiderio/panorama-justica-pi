@@ -2,6 +2,15 @@
 
 Entradas mais recentes no topo.
 
+## 2026-12-10 20:40 — fechamento da fábrica
+
+A fábrica de projetos foi encerrada a pedido do Guilherme. O supervisor tinha parado às 17:50 com sessões cortadas pelo limite de uso; o trabalho que ficou sem commit foi conferido (testes e lint passando) e commitado na sessão de fechamento. Não há mais sessões automáticas.
+
+- Commitada a mudança da coleta mensal para amostra aleatória reprodutível (`--aleatoria`, `random_score` com semente) e o filtro de ajuizamento que trata datas compactas AAAAMMDDhhmmss, com testes no servidor falso.
+- Revisões independentes não chegaram a terminar.
+
+**Próximo passo:** chave nova do DataJud → `panorama amostra`, coleta real, análise e painel com números reais.
+
 ## 2026-12-10 12:09 — sessão 2: atualização mensal, relatório da análise e revisão
 
 **Feito**
