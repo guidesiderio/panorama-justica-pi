@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest'
+import { fraseDuracao, fraseEletronico, fraseEntradas } from './textos'
+import type { Duracao } from './tipos'
+
+const d = (tribunal: string, mediana: number | null): Duracao => ({
+  recorte: 'tribunal',
+  tribunal,
+  grau: null,
+  classe_codigo: null,
+  classe_nome: null,
+  ano_ajuizamento: null,
+  n_processos: 100,
+  n_baixados: 50,
+  taxa_baixa: 0.5,
+  mediana_dias_baixa: mediana,
+  p25_dias_baixa: null,
+  p75_dias_baixa: null,
+  media_dias_baixa: null,
+  n_pendentes_com_idade: 50,
+  mediana_idade_pendentes: null,
+})
+
+describe('fraseDuracao', () => {
+  it('compara os tribunais e calcula a diferença entre o mais lento e o mais rápido', () => {
+    expect(fraseDuracao([d('TJPI', 460), d('TJMA', 368), d('TJCE', 417)])).toBe(
+      'No TJ-PI, metade dos processos baixados levou até 460 dias (cerca de 1 ano e 3 meses) ' +
+        'do ajuizamento à baixa; no TJ-MA, 368 dias e no TJ-CE, 417 dias. ' +
+        'A mediana do TJ-PI é 25% maior que a do TJ-MA.',
+    )
+  })
+
+  it('com um só tribunal não compara', () => {
+    expect(fraseDuracao([d('TJMA', 30)])).toBe(
+      'No TJ-MA, metade dos processos baixados levou até 30 dias (cerca de 1 mês) do ajuizamento à baixa.',
+    )
+  })
+
+  it('avisa quando não há mediana', () => {
+    expect(fraseDuracao([d('TJPI', null)])).toMatch(/Não há processos baixados/)
+  })
+})
+
+describe('fraseEntradas', () => {
+  it('ignora o ano incompleto e descreve a variação', () => {
+    const pontos = [
+      { tribunal: 'TJPI', ano: 2015, n_processos: 100 },
+      { tribunal: 'TJPI', ano: 2025, n_processos: 150 },
+      { tribunal: 'TJPI', ano: 2026, n_processos: 10 },
+      { tribunal: 'TJMA', ano: 2015, n_processos: 200 },
+      { tribunal: 'TJMA', ano: 2025, n_processos: 100 },
+    ]
+    expect(fraseEntradas(pontos, 2026)).toBe(
+      'No TJ-PI as entradas cresceram 50% de 2015 a 2025 e no TJ-MA as entradas caíram 50% de 2015 a 2025.',
+    )
+  })
+
+  it('sem base de comparação devolve vazio', () => {
+    expect(fraseEntradas([{ tribunal: 'TJPI', ano: 2015, n_processos: 0 }], null)).toBe('')
+  })
+})
+
+describe('fraseEletronico', () => {
+  it('diz quando cada tribunal passou do limiar', () => {
+    const p = (tribunal: string, ano: number, participacao: number) => ({
+      tribunal,
+      ano,
+      eletronicos: 0,
+      total: 1,
+      participacao,
+    })
+    expect(fraseEletronico([p('TJPI', 2015, 0.5), p('TJPI', 2016, 0.95), p('TJMA', 2016, 0.7)])).toBe(
+      'Entre os processos que informam o formato, o TJ-PI passou de 90% em 2016 e o TJ-MA não chegou a 90% no período.',
+    )
+  })
+})
