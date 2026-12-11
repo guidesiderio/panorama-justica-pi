@@ -7,7 +7,7 @@ O objetivo, a **definição de pronto** e o que fica fora do escopo estão em `d
 ## Tarefas no Linear
 
 - Workspace **Portfólio Orca**, time **Projetos** (chave `PRO`), projeto `panorama-justica-pi`.
-- **Acesso só pelo Composio, com a conta `portfolio`** (ferramentas `LINEAR_*`, por exemplo `LINEAR_RUN_QUERY_OR_MUTATION`, sempre com `account: "portfolio"`). O conector direto do Linear (`mcp__claude_ai_Linear__*`), a outra conta do Composio e o `orca linear` apontam para outro workspace, o "Projetos em Dupla", que **também tem um time `PRO`**. Por isso o número da tarefa sozinho não basta: antes de ler ou escrever, confirme com `query { organization { name } }` que a organização é "Portfólio Orca". Nunca escreva no "Projetos em Dupla".
+- **Acesso:** o conector do Linear (`mcp__claude_ai_Linear__*`), o Composio (`LINEAR_*`) e o `orca linear` estão todos ligados a esse workspace. Prefira o conector do Linear; para arquivar ou apagar, que ele não faz, use o Composio. Antes de escrever, confirme que o workspace é "Portfólio Orca" (o `whoami` do conector mostra). O Guilherme tem outro workspace, o "Projetos em Dupla", hoje desconectado dos agentes. Ele também tem um time `PRO`, então, se for reconectado um dia, o número da tarefa sozinho não identifica o workspace.
 - Etiquetas: `Agente` é tarefa sua; `Você` é tarefa que só o Guilherme pode fazer (conta, chave, decisão). Não faça tarefas `Você`; ajude com elas se ele pedir.
 - Estados: `Todo` (pode ser feita), `Backlog` (esperando algo, normalmente bloqueada por uma tarefa `Você`), `In Progress`, `Done`, `Canceled`.
 
