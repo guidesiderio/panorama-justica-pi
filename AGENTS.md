@@ -31,6 +31,35 @@ Outros pedidos comuns:
 - Ideia nova: se estiver dentro da definição de pronto, crie a tarefa no projeto `panorama-justica-pi` com a etiqueta certa, em `Todo`. Se estiver fora do escopo, diga isso e pergunte se ele quer mudar a definição de pronto antes de criar.
 - Definição de pronto completa: avise. Com o "ok" dele, mude o status do projeto no Linear para `Completed` e o `STATUS` para `CONCLUIDO`.
 
+## Modo Antigravity
+
+Quando o Guilherme pedir uma tarefa "com o Antigravity" (ex.: "faz a PRO-9 com o Antigravity"), o Claude é o tech lead e o Antigravity (`agy`, assinatura do Guilherme, cota separada da do Claude Code) é quem implementa. Só use este modo quando ele pedir. Se a tarefa for pequena (trocar texto, status, uma linha de configuração), diga que é mais barato fazer direto e pergunte antes de chamar o `agy`.
+
+Para os detalhes do `agy` (flags, modelos, permissões no Windows 10, armadilhas), carregue a skill `antigravity-cli`.
+
+**Divisão de papéis**
+
+- **Claude:** ler a tarefa e o código, escrever a especificação, revisar, rodar testes e lint, commit e push, publicar, conferir produção, atualizar `docs/` e o Linear.
+- **Antigravity:** só implementar e rodar testes e lint locais.
+- **Proibido para o Antigravity** (escreva isso no prompt): `git commit`, `git push` ou qualquer comando que mude o histórico; `vercel` ou qualquer publicação; acessar o Linear; abrir, ler ou imprimir o `.env` ou qualquer segredo (o que ele lê vai para a nuvem do Google); mexer fora desta pasta; apagar dados em `data/`.
+
+**Roteiro** (substitui os passos 3 e 4 de "Como fazer uma tarefa"; os demais passos continuam iguais)
+
+1. Confira que a árvore de trabalho está limpa (`git status`), para o diff do Antigravity ficar isolado. Rode `agy usage`; se a cota Gemini estiver no fim, use um modelo Claude do próprio `agy` (cota separada).
+2. Escreva a especificação, autocontida, porque o `agy` não vê esta conversa:
+   - contexto: o que é o projeto (aponte para `README.md` e `docs/PLANO.md`);
+   - objetivo da tarefa e critérios de aceite verificáveis;
+   - arquivos a criar ou alterar e o padrão do código ao redor;
+   - testes esperados e os comandos de teste e lint deste projeto;
+   - a lista de proibições acima;
+   - o formato da resposta final: arquivos alterados, testes e lint rodados com o resultado, e dúvidas ou decisões tomadas.
+3. Rode na raiz do repositório, em segundo plano, com a saída em arquivo:
+   `agy -p "<especificação>" --model gemini-4-neon-high --output-format json --print-timeout 1800s --dangerously-skip-permissions`
+   (use `gemini-4-neon-xhigh` para tarefas difíceis ou `claude-opus-5-5-high` se a cota Gemini acabar; `--mode auto` não funciona neste Windows).
+4. Ao terminar, leia o JSON: `status`, `denied_actions` e `conversation_id`. Revise o `git diff` contra a especificação e rode você mesmo os testes e o lint. Esta revisão já é a revisão independente (outro modelo), então o subagente revisor do passo 4 normal é opcional.
+5. Se algo estiver errado ou faltando, devolva ao Antigravity na mesma conversa (`agy -p "<correções>" --conversation <conversation_id> ...`), no máximo 2 vezes. Se ainda não ficar bom, termine você mesmo ou descarte o diff e siga o passo 9 de "Como fazer uma tarefa".
+6. Siga do passo 5 de "Como fazer uma tarefa" em diante. No corpo do commit, no `docs/PROGRESSO.md` e no comentário do Linear, registre "Implementado com o Antigravity (`<modelo>`), N rodada(s) de correção", para o Guilherme comparar resultado e cota com as tarefas feitas só pelo Claude.
+
 ## Como trabalhar aqui
 
 - Escreva documentação, commits e textos da interface em português do Brasil. Datas no formato AAAA-MM-DD.
