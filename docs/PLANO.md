@@ -10,6 +10,22 @@ Perguntas que o painel responde:
 - Quais órgãos julgadores (varas) concentram mais processos e quais são mais rápidos.
 - Proporção de processos eletrônicos, por sistema (PJe etc.).
 
+## Definição de pronto
+
+Definida com o Guilherme em 2026-12-11. O projeto termina quando todos os itens abaixo estiverem marcados; depois disso só entra manutenção (algo que quebrou), não melhorias novas. Itens fora do escopo não são sugeridos.
+
+**Base comum:** repositório público e sem segredos; README completo com o link do projeto no ar; projeto no ar e funcionando; CI verde.
+
+Decisão de 2026-12-11: o projeto termina com dados de demonstração, porque a chave pública do DataJud está invalidada.
+
+- [x] Pipeline, testes, painel e atualização mensal com dados de demonstração.
+- [ ] README e painel dizendo que o projeto está concluído com dados de demonstração e por quê.
+- [ ] `STATUS` de BLOQUEADO para CONCLUIDO; pendências da chave marcadas como opcionais.
+
+Se a chave voltar, rodar a coleta real é tarefa de manutenção, não requisito.
+
+**Fora do escopo:** mais tribunais, página por vara, Kaplan-Meier, comparação com o Justiça em Números.
+
 ## Fontes
 
 - API Pública do DataJud: https://www.cnj.jus.br/sistemas/datajud/api-publica/ e wiki https://datajud-wiki.cnj.jus.br/api-publica/ (endpoints `https://api-publica.datajud.cnj.jus.br/api_publica_<tribunal>/_search`, autenticação `Authorization: APIKey <chave pública>`, consulta em Elasticsearch DSL, paginação com `search_after`). Pegue a chave pública atual na wiki e guarde em `.env` como `DATAJUD_API_KEY` (com fallback documentado no README).
