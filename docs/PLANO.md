@@ -19,8 +19,8 @@ Definida com o Guilherme em 2026-12-11. O projeto termina quando todos os itens 
 Decisão de 2026-12-11: o projeto termina com dados de demonstração, porque a chave pública do DataJud está invalidada.
 
 - [x] Pipeline, testes, painel e atualização mensal com dados de demonstração.
-- [ ] README e painel dizendo que o projeto está concluído com dados de demonstração e por quê.
-- [ ] `STATUS` de BLOQUEADO para CONCLUIDO; pendências da chave marcadas como opcionais.
+- [x] README e painel dizendo que o projeto está concluído com dados de demonstração e por quê.
+- [x] `STATUS` de BLOQUEADO para CONCLUIDO; pendências da chave marcadas como opcionais.
 
 Se a chave voltar, rodar a coleta real é tarefa de manutenção, não requisito.
 

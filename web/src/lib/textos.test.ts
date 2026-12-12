@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { fraseDuracao, fraseEletronico, fraseEntradas, avisoFiltros } from './textos'
+import {
+  avisoDadosDemonstracao,
+  avisoFiltros,
+  fraseDuracao,
+  fraseEletronico,
+  fraseEntradas,
+  notaEdicaoDemonstracao,
+} from './textos'
 import type { Duracao } from './tipos'
 
 const d = (tribunal: string, mediana: number | null): Duracao => ({
@@ -87,5 +94,25 @@ describe('avisoFiltros', () => {
     expect(avisoFiltros({ ...base, classe: 7, anoDe: 2020 }, ['classe', 'ano'], [2015, 2026])).toBe(
       'Os filtros de classe e anos não se aplicam a este gráfico, que usa todos os valores.',
     )
+  })
+})
+
+describe('textos de edição de demonstração', () => {
+  it('não exibe avisos quando os dados não são sintéticos', () => {
+    expect(avisoDadosDemonstracao(false)).toBeNull()
+    expect(notaEdicaoDemonstracao(false)).toBeNull()
+  })
+
+  it('enquadra o projeto como concluído com dados de demonstração quando sintéticos', () => {
+    const aviso = avisoDadosDemonstracao(true)
+    expect(aviso).toMatch(/concluído com dados de demonstração/)
+    expect(aviso).toMatch(/chave pública do DataJud foi invalidada/)
+    expect(aviso).toMatch(/não devem ser citados/)
+    expect(aviso).not.toMatch(/enquanto isso/i)
+
+    const nota = notaEdicaoDemonstracao(true)
+    expect(nota).toMatch(/Edição de demonstração/)
+    expect(nota).toMatch(/projeto concluído/)
+    expect(nota).toMatch(/mesmo pipeline gera os números reais/)
   })
 })

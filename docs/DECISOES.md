@@ -161,3 +161,24 @@ execuções).
 quando houver. **dbt-duckdb:** os três arquivos SQL versionados com testes em pytest já dão
 clareza; migrar para dbt agora só trocaria a ferramenta sem ganho visível com dados sintéticos.
 Fica como melhoria se a gold crescer.
+
+## 2026-12-11 — Projeto concluído com dados de demonstração
+
+**Decisão:** o projeto termina com o painel mostrando dados sintéticos no formato oficial (carimbo
+"dados de exemplo"). A coleta real, se uma chave válida do DataJud aparecer, passa a ser
+manutenção opcional, não requisito. `STATUS` vai de `BLOQUEADO` para `CONCLUIDO`, e as pendências
+da chave e do `VERCEL_TOKEN` ficam como opcionais.
+**Motivo:** a única chave pública do DataJud está invalidada no servidor desde pelo menos
+2026-12-09 e o CNJ não divulgou outra. O que o projeto quer mostrar (engenharia do pipeline,
+testes, reprodutibilidade, painel) já está pronto e testado com respostas gravadas.
+**Alternativas:** manter o projeto bloqueado esperando a chave (prazo indefinido); pedir chave
+por canais do TJ-PI (fora do controle do projeto). Decidido com o Guilherme.
+
+## 2026-12-12 — Varredura de segredos antes de tornar o repositório público
+
+**Resultado:** o `.env` nunca foi versionado; nenhum valor dele (inteiro ou em base64) aparece
+no histórico; nenhum padrão de token (OpenAI, GitHub, AWS, Vercel, chave privada, URL de
+Postgres). Ficam públicos de propósito: o id da chave pública invalidada do CNJ na fixture
+`tests/fixtures/resposta_401_chave_invalidada.json` (resposta real do servidor, chave que o
+próprio CNJ publica), o número de processo de exemplo da wiki do CNJ num teste, e o e-mail do
+autor nos metadados dos commits e no `pyproject.toml` (já público nos outros repositórios dele).

@@ -4,8 +4,8 @@ Pipeline de dados de ponta a ponta com a API Pública do DataJud (CNJ): coleta e
 metadados de processos do TJ-PI, do TJ-MA e do TJ-CE, armazenamento em Parquet, transformação
 no DuckDB (camadas bronze, silver e gold) e um painel estático.
 
-**Painel publicado:** https://panorama-justica-pi.vercel.app (por enquanto com dados
-sintéticos, marcados com um carimbo de "dados de exemplo"; ver a situação abaixo).
+**Painel publicado:** https://panorama-justica-pi.vercel.app (mostra dados de demonstração,
+sintéticos, marcados com o carimbo "dados de exemplo"; ver abaixo).
 
 ## Pergunta que responde
 
@@ -15,10 +15,17 @@ sintéticos, marcados com um carimbo de "dados de exemplo"; ver a situação aba
 - Quais órgãos julgadores concentram mais processos e quais são mais rápidos?
 - Qual a proporção de processos eletrônicos e em que sistema (PJe etc.)?
 
-> **Situação atual:** a chave pública da API do DataJud publicada pelo CNJ está invalidada no
-> servidor desde pelo menos 2026-12-09. O pipeline está pronto e testado com respostas
-> gravadas e documentos sintéticos no formato oficial; a coleta real roda assim que houver uma
-> chave válida (ver `PENDENCIAS-PARA-VOCE.md`).
+> **Projeto concluído com dados de demonstração (decisão de 2026-12-11):** a única chave pública
+> do DataJud divulgada pelo CNJ está invalidada no servidor desde pelo menos 2026-12-09 e não há
+> chave nova divulgada. O projeto foi encerrado com dados sintéticos no formato oficial; se surgir
+> uma chave válida, rodar a coleta real é manutenção opcional.
+>
+> Com dados reais, o pipeline faz coleta paginada com `search_after`, retry e checkpoint dos três
+> tribunais → Parquet bronze → camadas silver e gold no DuckDB → JSON agregados do painel, com
+> atualização mensal pelo GitHub Actions; todo o fluxo é testado com respostas gravadas e
+> documentos sintéticos no formato oficial. Para rodar com uma chave válida, defina
+> `DATAJUD_API_KEY` no `.env` e siga [Como rodar do zero](#como-rodar-do-zero)
+> (`uv run panorama coletar`, `uv run panorama transformar` e `uv run panorama exportar`).
 
 ## Arquitetura
 
@@ -135,8 +142,10 @@ Decisões técnicas em [`docs/DECISOES.md`](docs/DECISOES.md).
 
 ## Resultados principais
 
-Ainda não há: dependem da coleta real. O método, as perguntas e as limitações da análise
-estão em [`docs/analise.md`](docs/analise.md).
+Por decisão de 2026-12-11, o projeto fecha sem números reais, devido à invalidação da chave
+pública do DataJud. Os números exibidos no painel são de demonstração (sintéticos) e não devem ser
+citados. O método, as perguntas e as limitações da análise estão em
+[`docs/analise.md`](docs/analise.md).
 
 ## Limitações
 

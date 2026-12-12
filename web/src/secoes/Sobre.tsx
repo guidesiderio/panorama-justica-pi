@@ -1,9 +1,11 @@
 import { TabelaDados } from '../componentes/Tabela'
 import { formatarData, formatarNumero, formatarPercentual, siglaLegivel } from '../lib/formato'
+import { notaEdicaoDemonstracao } from '../lib/textos'
 import type { Meta } from '../lib/tipos'
 
 export function Sobre({ meta }: { meta: Meta }) {
   const total = meta.qualidade.reduce((s, q) => s + q.processos, 0)
+  const notaDemo = notaEdicaoDemonstracao(meta.dados_sinteticos)
   return (
     <article className="sobre">
       <header className="secao-cabecalho">
@@ -95,8 +97,11 @@ export function Sobre({ meta }: { meta: Meta }) {
           <p>
             Gerada em {formatarData(meta.gerado_em)}, com {formatarNumero(total)} processos de{' '}
             {meta.tribunais.length} tribunais, ajuizados de {meta.ano_inicial} em diante.
-            {meta.dados_sinteticos && (
-              <strong> Os números desta edição são sintéticos (de exemplo) e não representam nenhum tribunal.</strong>
+            {notaDemo && (
+              <>
+                {' '}
+                <strong>{notaDemo}</strong>
+              </>
             )}
           </p>
         </section>

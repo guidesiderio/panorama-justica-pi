@@ -94,3 +94,22 @@ export function avisoFiltros(filtros: Filtros, naoSeAplica: DimensaoFiltro[], an
     ? `O filtro de ${nomes} não se aplica a este gráfico, que usa todos os valores.`
     : `Os filtros de ${nomes} não se aplicam a este gráfico, que usa todos os valores.`
 }
+
+/** Aviso exibido no topo do painel quando a edição usa dados de demonstração. */
+export function avisoDadosDemonstracao(sinteticos: boolean): string | null {
+  if (!sinteticos) return null
+  return (
+    'Projeto de portfólio concluído com dados de demonstração: a chave pública do DataJud foi invalidada ' +
+    'pelo CNJ, então os números são sintéticos no formato oficial, gerados pelo próprio pipeline. ' +
+    'Eles não representam nenhum tribunal e não devem ser citados.'
+  )
+}
+
+/** Complemento da seção "Esta edição" em "Sobre os dados" quando a edição é de demonstração. */
+export function notaEdicaoDemonstracao(sinteticos: boolean): string | null {
+  if (!sinteticos) return null
+  return (
+    'Edição de demonstração de um projeto concluído: os números são sintéticos e não representam nenhum ' +
+    'tribunal. Com uma chave válida do DataJud, o mesmo pipeline gera os números reais.'
+  )
+}

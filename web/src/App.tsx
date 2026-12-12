@@ -4,6 +4,7 @@ import { anosDisponiveis, carregarDados, classesDisponiveis, grausDisponiveis, o
 import { anoIncompleto, escreverHash, filtrosIniciais, lerHash, normalizarFiltros, type Pagina } from './lib/estado'
 import { formatarData, formatarNumero } from './lib/formato'
 import { paleta as criarPaleta, useTema, type PreferenciaTema } from './lib/tema'
+import { avisoDadosDemonstracao } from './lib/textos'
 import type { Dados, Filtros as TipoFiltros } from './lib/tipos'
 import { SecaoDuracao } from './secoes/SecaoDuracao'
 import { SecaoEletronico } from './secoes/SecaoEletronico'
@@ -133,6 +134,7 @@ function Painel({
 
   const linkPainel = escreverHash('painel', filtros, iniciais)
   const linkSobre = escreverHash('sobre', filtros, iniciais)
+  const avisoDemo = avisoDadosDemonstracao(dados.meta.dados_sinteticos)
 
   return (
     <>
@@ -157,13 +159,17 @@ function Painel({
             .join(' e ')}
           : duração até a baixa, o que entra, onde se concentra e quanto já é eletrônico.
         </p>
-        {dados.meta.dados_sinteticos && (
+        {avisoDemo && (
           <div className="carimbo" role="note">
             <span className="carimbo-selo">Dados de exemplo</span>
             <p>
-              A API pública do DataJud está recusando a chave de acesso divulgada pelo CNJ. Enquanto isso, o painel
-              mostra <strong>dados sintéticos</strong> no formato oficial, gerados pelo próprio pipeline. Os números
-              não representam nenhum tribunal e não devem ser citados.
+              {avisoDemo}
+              {pagina !== 'sobre' && (
+                <>
+                  {' '}
+                  <a href={linkSobre}>Sobre os dados</a>.
+                </>
+              )}
             </p>
           </div>
         )}

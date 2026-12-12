@@ -2,6 +2,15 @@
 
 Entradas mais recentes no topo.
 
+## 2026-12-12 — PRO-17, PRO-18 e PRO-19: projeto concluído com dados de demonstração
+
+Implementado com o Antigravity (`gemini-4-neon-high`), 0 rodada(s) de correção; revisão, testes e publicação pelo Claude.
+
+- PRO-17: README ("Situação atual" virou "Projeto concluído com dados de demonstração", com o que o pipeline faz com dados reais e como rodar com chave; "Resultados principais" ajustada) e painel (carimbo do topo e "Esta edição" em "Sobre os dados" contam a decisão, não um bloqueio). Os dois textos foram para `web/src/lib/textos.ts`, com testes.
+- PRO-18: `STATUS` de `BLOQUEADO` para `CONCLUIDO`; em `PENDENCIAS-PARA-VOCE.md` a chave do DataJud e o `VERCEL_TOKEN` passaram a opcionais (manutenção), e saíram o id e o trecho em base64 da chave invalidada.
+- PRO-19: varredura de segredos no código e em todo o histórico do git (ver DECISOES 2026-12-12), sem achados; repositório tornado público.
+- Testes: 100 no pytest, 43 no Vitest; ruff, ESLint e build passando.
+
 ## 2026-12-10 20:40 — fechamento da fábrica
 
 A fábrica de projetos foi encerrada a pedido do Guilherme. O supervisor tinha parado às 17:50 com sessões cortadas pelo limite de uso; o trabalho que ficou sem commit foi conferido (testes e lint passando) e commitado na sessão de fechamento. Não há mais sessões automáticas.
