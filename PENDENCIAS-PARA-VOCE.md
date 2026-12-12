@@ -1,8 +1,7 @@
 # Pendências para o Guilherme
 
 O projeto está concluído com dados de demonstração (decisão de 2026-12-11) e nada aqui é
-obrigatório. Os itens abaixo são opcionais, para manutenção futura caso queira rodar a coleta
-real ou automatizar o deploy mensal.
+obrigatório. O item abaixo é opcional, para manutenção futura caso queira rodar a coleta real.
 
 ## Chave da API do DataJud (opcional)
 
@@ -33,27 +32,5 @@ em nada.
    do DataJud (formulário em https://www.cnj.jus.br/sistemas/datajud/ ou e-mail indicado no
    portal), ou perguntar à equipe de TI do TJ-PI se há chave nova divulgada.
 4. Com a chave funcionando, basta abrir o agente neste repositório e pedir a coleta real como
-   manutenção.
-
-## Token da Vercel para o deploy automático da atualização mensal (opcional)
-
-**Situação:** opcional de manutenção; nada bloqueia o projeto. O painel já está publicado na
-Vercel; o segredo `VERCEL_TOKEN` no repositório do GitHub só é necessário para que o workflow
-"Atualização mensal" faça deploy automático depois de uma coleta nova.
-
-**Por que:** o workflow "Atualização mensal" commita os JSON novos do painel, mas só publica na
-Vercel com um token. Sem ele, o workflow avisa e o deploy fica manual
-(`cd web && vercel deploy --prod --yes`). Criar token de acesso é decisão sua. As variáveis
-`VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` já estão no repositório.
-
-**Passo a passo:**
-
-1. Abra https://vercel.com/account/settings/tokens e crie um token com escopo só no time do
-   projeto `panorama-justica-pi` e validade de 1 ano (anote a data de expiração).
-2. No terminal, dentro do repositório:
-   ```bash
-   gh secret set VERCEL_TOKEN   # cole o token quando pedir
-   ```
-3. Opcional: se houver chave nova do DataJud, grave também `gh secret set DATAJUD_API_KEY` (sem
-   o segredo, o workflow usa a chave publicada na wiki).
-4. Para testar: *Actions → Atualização mensal → Run workflow*.
+   manutenção. Para a atualização mensal usar a chave nova, grave também
+   `gh secret set DATAJUD_API_KEY` (sem o segredo, o workflow usa a chave publicada na wiki).

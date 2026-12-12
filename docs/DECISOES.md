@@ -182,3 +182,16 @@ Postgres). Ficam públicos de propósito: o id da chave pública invalidada do C
 `tests/fixtures/resposta_401_chave_invalidada.json` (resposta real do servidor, chave que o
 próprio CNJ publica), o número de processo de exemplo da wiki do CNJ num teste, e o e-mail do
 autor nos metadados dos commits e no `pyproject.toml` (já público nos outros repositórios dele).
+
+## 2026-12-12 — Deploy pela integração Git da Vercel, com Root Directory `web`
+
+**Decisão:** o projeto da Vercel, que tinha sido ligado ao GitHub, passa a ter Root Directory
+`web`. O painel é publicado pelo push na `main`; o workflow mensal só commita os JSON e não
+chama mais a CLI da Vercel (saem o segredo `VERCEL_TOKEN`, as variáveis `VERCEL_*` e a opção
+`forcar_deploy`). A CLI fica ligada na raiz do repositório (`.vercel/` fora do git). Substitui a
+decisão de 2026-12-10 sobre deploy só pela CLI em `web/`.
+**Motivo:** com a integração ligada e sem Root Directory, cada push gerava um deploy com erro
+(`vite: command not found` na raiz). Com `web`, o push publica sozinho e o deploy mensal deixa
+de depender de um token. Pedido do Guilherme.
+**Alternativas:** desligar a integração Git e seguir com a CLI (manteria o `VERCEL_TOKEN` como
+pendência para o deploy mensal).

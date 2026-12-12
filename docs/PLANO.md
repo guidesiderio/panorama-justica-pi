@@ -51,7 +51,7 @@ Python 3.12 + uv, `httpx` com retry e backoff, `pyarrow`/Parquet particionado po
 
 ## Extras
 
-- [x] Atualização mensal automática por GitHub Actions (coleta incremental e novo deploy). *(deploy automático pede o segredo `VERCEL_TOKEN`, ver pendências)*
+- [x] Atualização mensal automática por GitHub Actions (coleta incremental e novo deploy). *(o deploy sai do push dos JSON, pela integração da Vercel com o GitHub; ver DECISOES 2026-12-12)*
 - [ ] Modelos de dados com dbt-duckdb (ou SQLMesh) com testes de dados, se ganhar clareza. *(adiado: ver DECISOES 2026-12-10)*
 - [ ] Exportar a camada gold também para o Neon, se houver `DATABASE_URL` (para o projeto pergunte-aos-dados). *(sem `DATABASE_URL` no `.env` por enquanto)*
 

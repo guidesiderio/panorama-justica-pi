@@ -1,5 +1,5 @@
 # Atualização mensal: sorteia de novo a amostra aleatória no DataJud (mesma semente),
-# transforma, gera os JSON do painel e publica na Vercel. Não guarda estado entre execuções:
+# transforma, gera os JSON do painel e os commita; o push publica na Vercel (integração Git). Não guarda estado entre execuções:
 # com a mesma semente, quem não mudou no índice continua na amostra. Ver o README.
 name: Atualização mensal
 
@@ -11,10 +11,6 @@ on:
       amostra:
         description: "Tamanho da amostra aleatória por tribunal"
         default: "50000"
-      forcar_deploy:
-        description: "Publicar na Vercel mesmo sem mudança nos agregados"
-        type: boolean
-        default: false
 
 permissions:
   contents: write
@@ -35,9 +31,6 @@ jobs:
     env:
       # Vazio = o pipeline usa a chave publicada na wiki do CNJ.
       DATAJUD_API_KEY: ${{ secrets.DATAJUD_API_KEY }}
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
       AMOSTRA: ${{ inputs.amostra || '50000' }}
     steps:
       - uses: actions/checkout@v7
@@ -114,14 +107,3 @@ jobs:
           git pull --rebase
           git push
           echo "mudou=true" >> "$GITHUB_OUTPUT"
-
-      - name: Publicar na Vercel
-        if: (steps.commit.outputs.mudou == 'true' || inputs.forcar_deploy) && env.VERCEL_TOKEN != ''
-        working-directory: web
-        run: npx --yes vercel@62.2.0 deploy --prod --yes
-
-      - name: Avisar que o deploy ficou para depois
-        if: (steps.commit.outputs.mudou == 'true' || inputs.forcar_deploy) && env.VERCEL_TOKEN == ''
-        run: |
-          echo "::warning::Sem o segredo VERCEL_TOKEN: os JSON foram commitados, mas o deploy não rodou."
-          echo "Rode \`vercel deploy --prod --yes\` em web/ ou crie o segredo (ver PENDENCIAS-PARA-VOCE.md)." >> "$GITHUB_STEP_SUMMARY"

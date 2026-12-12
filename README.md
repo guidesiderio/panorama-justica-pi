@@ -38,7 +38,7 @@ flowchart LR
     SI -->|sql/03_gold.sql<br/>métricas| GO[gold]
     GO -->|panorama exportar| JS[JSON em web/public/dados]
     JS -->|fetch| WEB["painel React + Observable Plot<br/>(web/, Vite)"]
-    WEB -->|vercel deploy| VER[Vercel]
+    WEB -->|push na main| VER[Vercel]
 ```
 
 Camadas no DuckDB:
@@ -90,8 +90,11 @@ npm ci
 npm run dev        # http://localhost:5173, lê web/public/dados/*.json
 npm test           # Vitest: seleções, filtros na URL, textos e formatação
 npm run lint && npm run build
-vercel deploy --prod --yes   # publica (projeto já ligado em web/.vercel)
 ```
+
+A Vercel publica o painel sozinha a cada push na `main` que mude `web/` (projeto ligado ao
+GitHub, com Root Directory `web`). Para publicar à mão, rode `vercel deploy --prod --yes` na
+raiz do repositório, não dentro de `web/`.
 
 O painel tem quatro seções (duração até a baixa, entradas, órgãos julgadores, processo
 eletrônico) e a página "Sobre os dados". Os filtros de tribunal, grau, classe e anos ficam no
@@ -118,12 +121,11 @@ de cada mês (e sob demanda, em *Actions → Atualização mensal → Run workfl
      indexado há mais tempo para o mais recente. Quando termina, o comando não faz nada.
 4. Sobe a bronze nova para o release (mesmo se a coleta cair no meio) antes de apagar a
    antiga, roda `transformar` e `exportar` e, se algum agregado mudou, commita os JSON de
-   `web/public/dados/` e publica na Vercel.
+   `web/public/dados/`; o push publica na Vercel.
 
-Configuração no repositório: segredo `DATAJUD_API_KEY` (opcional; sem ele vale a chave da
-wiki), segredo `VERCEL_TOKEN` (sem ele o deploy é pulado com aviso) e as variáveis
-`VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` (já criadas). Na execução manual dá para mudar os dois
-limites e forçar o deploy.
+Configuração no repositório: só o segredo `DATAJUD_API_KEY` (opcional; sem ele vale a chave
+da wiki). O deploy não precisa de token, porque o push dos JSON dispara a publicação pela
+integração da Vercel com o GitHub. Na execução manual dá para mudar o tamanho da amostra.
 
 Os mesmos comandos funcionam localmente:
 

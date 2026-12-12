@@ -2,6 +2,11 @@
 
 Entradas mais recentes no topo.
 
+## 2026-12-12 — Projeto concluído no Linear e deploy pela integração Git
+
+- Projeto `panorama-justica-pi` marcado como Completed no Linear, com o "ok" do Guilherme.
+- Vercel: Root Directory `web` no projeto ligado ao GitHub (cada push gerava deploy com erro). O workflow mensal deixa o deploy para o push; README e pendências atualizados; o `VERCEL_TOKEN` deixou de ser necessário.
+
 ## 2026-12-12 — PRO-17, PRO-18 e PRO-19: projeto concluído com dados de demonstração
 
 Implementado com o Antigravity (`gemini-4-neon-high`), 0 rodada(s) de correção; revisão, testes e publicação pelo Claude.
