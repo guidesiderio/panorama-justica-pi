@@ -78,4 +78,4 @@ Parquet em `data/bronze/tribunal=<SIGLA>/ano_ajuizamento=<AAAA>/<coleta>-p<pági
 
 ## Perfil da amostra real
 
-Pendente até a API aceitar a chave (ver `PENDENCIAS-PARA-VOCE.md`).
+Pendente até a API aceitar a chave (ver [operacao.md](operacao.md#chave-da-api)).

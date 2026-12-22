@@ -1,7 +1,7 @@
 # Análise exploratória
 
 > **Situação em 2026-12-10:** a coleta real ainda não rodou, porque a chave pública do
-> DataJud está invalidada (ver `PENDENCIAS-PARA-VOCE.md`). Este documento já traz o método, as
+> DataJud está invalidada (ver [operacao.md](operacao.md#chave-da-api)). Este documento já traz o método, as
 > perguntas e as limitações, que não dependem dos números. A seção "Achados" fica vazia de
 > propósito: nenhum número sintético deve ser lido como achado.
 
@@ -46,13 +46,14 @@ sintéticos no topo.
 
 ## Limitações
 
-- **Amostra, não censo, e não sorteada.** A coleta segue a ordem de indexação no DataJud
-  (`@timestamp`), então os primeiros documentos coletados são os que o índice atualizou há mais
-  tempo, que tendem a ser processos parados ou já encerrados. Isso pode puxar a taxa de baixa
-  para cima e a idade dos pendentes para baixo. O fluxo de atualização mensal puxa para o
-  lado oposto: traz os documentos indexados no último mês, que tendem a ser processos novos ou
-  com movimento recente. A soma dos dois não é uma amostra aleatória; conferir o peso de cada
-  coleta (`coleta_id` termina em `_atualizacao` no fluxo de atualização).
+- **Amostra, não censo.** A atualização mensal sorteia a amostra (`--aleatoria`, ver
+  [operacao.md](operacao.md#coleta-real)). Sem essa opção, a coleta segue a ordem de indexação
+  no DataJud (`@timestamp`) e não é sorteada: os primeiros documentos coletados são os que o
+  índice atualizou há mais tempo, que tendem a ser processos parados ou já encerrados. Isso pode
+  puxar a taxa de baixa para cima e a idade dos pendentes para baixo. O modo `--atualizacao` puxa
+  para o lado oposto: traz os documentos indexados no último mês, que tendem a ser processos
+  novos ou com movimento recente. A soma dos dois não é uma amostra aleatória; conferir o peso
+  de cada coleta (`coleta_id` termina em `_atualizacao` no modo `--atualizacao`).
 - **Só processos públicos.** A API Pública não expõe processos em sigilo (família, criminal com
   segredo de justiça), então essas áreas ficam sub-representadas.
 - **O que "baixa" significa.** Aqui, baixa é o primeiro movimento TPU 22 (Baixa Definitiva) ou

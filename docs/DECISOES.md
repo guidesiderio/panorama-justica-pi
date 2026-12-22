@@ -121,6 +121,10 @@ deploy a cada commit de documentação.
 
 ## 2026-12-10 — Atualização mensal em dois fluxos pelo cursor de `@timestamp`
 
+> **Substituída no mesmo dia** (commit `f609f5c`): o workflow mensal passou a sortear uma amostra
+> aleatória com semente fixa, sem guardar estado nem usar o release `dados-bronze`. Os modos
+> `--atualizacao` e `--novos` continuam no comando `coletar`. Ver [operacao.md](operacao.md).
+
 **Decisão:** a atualização mensal roda dois fluxos de coleta, cada um com o próprio checkpoint.
 O de **atualização** (`coletar --atualizacao`, coleta `..._atualizacao`) começa com o cursor
 `search_after` posto num `@timestamp` recente (31 dias antes da primeira execução, ou

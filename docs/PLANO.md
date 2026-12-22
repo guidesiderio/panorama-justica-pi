@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Pipeline de dados de ponta a ponta com a API pública do DataJud (CNJ): coleta em Python dos metadados de processos do TJ-PI (e de TJ-MA e TJ-CE para comparação), armazenamento em Parquet, transformação no DuckDB e um painel publicado na Vercel. É peça de portfólio para o mercado de dados e para concurso de TI em tribunal, então a qualidade da engenharia (idempotência, testes, documentação, reprodutibilidade) conta tanto quanto o painel.
+Pipeline de dados de ponta a ponta com a API pública do DataJud (CNJ): coleta em Python dos metadados de processos do TJ-PI (e de TJ-MA e TJ-CE para comparação), armazenamento em Parquet, transformação no DuckDB e um painel publicado na Vercel. É peça de portfólio, então a qualidade da engenharia (idempotência, testes, documentação, reprodutibilidade) conta tanto quanto o painel.
 
 Perguntas que o painel responde:
 - Quanto tempo um processo leva no TJ-PI (do ajuizamento à baixa ou ao último movimento) comparado ao TJ-MA e ao TJ-CE, por classe e por grau.
@@ -20,7 +20,7 @@ Decisão de 2026-12-11: o projeto termina com dados de demonstração, porque a 
 
 - [x] Pipeline, testes, painel e atualização mensal com dados de demonstração.
 - [x] README e painel dizendo que o projeto está concluído com dados de demonstração e por quê.
-- [x] `STATUS` de BLOQUEADO para CONCLUIDO; pendências da chave marcadas como opcionais.
+- [x] Projeto marcado como concluído; a chave do DataJud passa a ser opcional (ver [operacao.md](operacao.md#chave-da-api)).
 
 Se a chave voltar, rodar a coleta real é tarefa de manutenção, não requisito.
 
@@ -28,7 +28,7 @@ Se a chave voltar, rodar a coleta real é tarefa de manutenção, não requisito
 
 ## Fontes
 
-- API Pública do DataJud: https://www.cnj.jus.br/sistemas/datajud/api-publica/ e wiki https://datajud-wiki.cnj.jus.br/api-publica/ (endpoints `https://api-publica.datajud.cnj.jus.br/api_publica_<tribunal>/_search`, autenticação `Authorization: APIKey <chave pública>`, consulta em Elasticsearch DSL, paginação com `search_after`). Pegue a chave pública atual na wiki e guarde em `.env` como `DATAJUD_API_KEY` (com fallback documentado no README).
+- API Pública do DataJud: https://www.cnj.jus.br/sistemas/datajud/api-publica/ e wiki https://datajud-wiki.cnj.jus.br/api-publica/ (endpoints `https://api-publica.datajud.cnj.jus.br/api_publica_<tribunal>/_search`, autenticação `Authorization: APIKey <chave pública>`, consulta em Elasticsearch DSL, paginação com `search_after`). Pegue a chave pública atual na wiki e guarde em `.env` como `DATAJUD_API_KEY` (com fallback documentado em `docs/operacao.md`).
 - Tutorial: https://www.cnj.jus.br/wp-content/uploads/2023/05/tutorial-api-publica-datajud-beta.pdf
 - Tabelas Processuais Unificadas (TPU) do CNJ para nomes de classes, assuntos e movimentos, se a API não trouxer os nomes.
 
@@ -51,7 +51,7 @@ Python 3.12 + uv, `httpx` com retry e backoff, `pyarrow`/Parquet particionado po
 
 ## Extras
 
-- [x] Atualização mensal automática por GitHub Actions (coleta incremental e novo deploy). *(o deploy sai do push dos JSON, pela integração da Vercel com o GitHub; ver DECISOES 2026-12-12)*
+- [x] Atualização mensal automática por GitHub Actions (amostra sorteada de novo a cada mês e novo deploy). *(o deploy sai do push dos JSON, pela integração da Vercel com o GitHub; ver DECISOES 2026-12-12)*
 - [ ] Modelos de dados com dbt-duckdb (ou SQLMesh) com testes de dados, se ganhar clareza. *(adiado: ver DECISOES 2026-12-10)*
 - [ ] Exportar a camada gold também para o Neon, se houver `DATABASE_URL` (para o projeto pergunte-aos-dados). *(sem `DATABASE_URL` no `.env` por enquanto)*
 

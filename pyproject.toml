@@ -3,7 +3,7 @@ name = "panorama-justica"
 version = "0.1.0"
 description = "Pipeline de dados do DataJud (CNJ) para comparar o TJ-PI com TJ-MA e TJ-CE"
 authors = [
-    { name = "guidesiderio", email = "guilhermedesiderio23@gmail.com" }
+    { name = "guidesiderio" }
 ]
 requires-python = ">=3.12"
 dependencies = [
