@@ -180,7 +180,7 @@ export function SecaoDuracao({ dados, filtros, paleta, anoIncompleto, anosTodos 
                   <p className="destaque-legenda">
                     mediana de {formatarDias(d.mediana_dias_baixa)} até a baixa
                     <br />
-                    {formatarPercentual(d.taxa_baixa)} dos {formatarNumero(d.n_processos)} processos já foram baixados
+                    {formatarPercentual(d.taxa_baixa)} dos {formatarNumero(d.n_processos)} processos da amostra já foram baixados
                   </p>
                 </>
               ) : (
@@ -259,7 +259,7 @@ export function SecaoDuracao({ dados, filtros, paleta, anoIncompleto, anosTodos 
 
       <Bloco
         titulo={`Mediana da duração por classe processual${filtros.grau ? ` · ${nomeGrau(filtros.grau)}` : ''}`}
-        texto="As classes mais frequentes somando os tribunais escolhidos, da mais lenta para a mais rápida."
+        texto="As classes mais frequentes na amostra, somando os tribunais escolhidos, da mais lenta para a mais rápida."
         nota={
           <>
             Classes fora das 15 mais frequentes de cada tribunal não entram na exportação.{' '}

@@ -57,7 +57,29 @@ describe('fraseEntradas', () => {
       { tribunal: 'TJMA', ano: 2025, n_processos: 100 },
     ]
     expect(fraseEntradas(pontos, 2026)).toBe(
-      'No TJ-PI as entradas cresceram 50% de 2015 a 2025 e no TJ-MA as entradas caíram 50% de 2015 a 2025.',
+      'Na amostra, as entradas cresceram 50% no TJ-PI e caíram 50% no TJ-MA de 2015 a 2025.',
+    )
+  })
+
+  it('não repete o verbo quando a variação tem o mesmo sentido', () => {
+    const pontos = ['TJPI', 'TJMA', 'TJCE'].flatMap((tribunal) => [
+      { tribunal, ano: 2015, n_processos: 100 },
+      { tribunal, ano: 2025, n_processos: 150 },
+    ])
+    expect(fraseEntradas(pontos, null)).toBe(
+      'Na amostra, as entradas cresceram 50% no TJ-PI, 50% no TJ-MA e 50% no TJ-CE de 2015 a 2025.',
+    )
+  })
+
+  it('mantém cada período quando os anos são diferentes', () => {
+    const pontos = [
+      { tribunal: 'TJPI', ano: 2015, n_processos: 100 },
+      { tribunal: 'TJPI', ano: 2025, n_processos: 150 },
+      { tribunal: 'TJMA', ano: 2016, n_processos: 100 },
+      { tribunal: 'TJMA', ano: 2025, n_processos: 150 },
+    ]
+    expect(fraseEntradas(pontos, null)).toBe(
+      'Na amostra, as entradas cresceram 50% no TJ-PI de 2015 a 2025 e 50% no TJ-MA de 2016 a 2025.',
     )
   })
 

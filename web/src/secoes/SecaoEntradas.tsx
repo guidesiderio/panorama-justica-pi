@@ -44,7 +44,7 @@ export function SecaoEntradas({ dados, filtros, paleta, anoIncompleto }: Props) 
       const completos = pontos.filter((p) => anoIncompleto == null || p.ano < anoIncompleto)
       const parciais = anoIncompleto == null ? [] : pontos.filter((p) => p.ano >= anoIncompleto - 1)
       const dica = (p: PontoAno) =>
-        `${siglaLegivel(p.tribunal)} · ${p.ano}${p.ano === anoIncompleto ? ' (parcial)' : ''}\n${formatarNumero(p.n_processos)} processos ajuizados`
+        `${siglaLegivel(p.tribunal)} · ${p.ano}${p.ano === anoIncompleto ? ' (parcial)' : ''}\n${formatarNumero(p.n_processos)} processos na amostra`
       return Plot.plot(
         base(paleta, largura, {
           height: 300,
@@ -109,13 +109,13 @@ export function SecaoEntradas({ dados, filtros, paleta, anoIncompleto }: Props) 
       id="entradas"
       numero={2}
       titulo="O que entra na Justiça"
-      pergunta="Quantos processos são ajuizados por ano e de quais classes e assuntos."
+      pergunta="Como os processos da amostra se dividem por ano de ajuizamento, classe e assunto."
     >
       {fraseTendencia && <p className="lide">{fraseTendencia}</p>}
       <div className="grade-blocos">
         <Bloco
-          titulo={`Processos ajuizados por ano${filtros.grau ? ` · ${nomeGrau(filtros.grau)}` : ''}`}
-          texto="Contagem de processos da amostra coletada, pelo ano em que entraram."
+          titulo={`Processos da amostra por ano de ajuizamento${filtros.grau ? ` · ${nomeGrau(filtros.grau)}` : ''}`}
+          texto="Contagem dos processos da amostra, pelo ano em que entraram."
           nota={
             <>
               Com dados reais, a atualização mensal sorteia até 50.000 processos por tribunal, ajuizados desde
@@ -132,7 +132,7 @@ export function SecaoEntradas({ dados, filtros, paleta, anoIncompleto }: Props) 
             paleta={paleta}
             tracejado={anoIncompleto != null ? `${anoIncompleto} (parcial)` : undefined}
           />
-          <Grafico construir={construirEntradas} rotulo="Processos ajuizados por ano e tribunal" alturaMinima={300} />
+          <Grafico construir={construirEntradas} rotulo="Processos da amostra por ano de ajuizamento e tribunal" alturaMinima={300} />
           <TabelaDados
             linhas={pontos}
             chave={(p) => `${p.tribunal}-${p.ano}`}
@@ -146,7 +146,7 @@ export function SecaoEntradas({ dados, filtros, paleta, anoIncompleto }: Props) 
 
         <Bloco
           titulo={`As 10 ${dimensao} mais frequentes · ${siglaLegivel(tribunal)}, ${filtros.anoDe}–${filtros.anoAte}`}
-          texto="Quanto mais escura a célula, mais processos daquela linha entraram no ano."
+          texto="Quanto mais escura a célula, mais processos daquela linha na amostra do ano."
           nota={
             <>
               Classes e assuntos seguem as Tabelas Processuais Unificadas (TPU) do CNJ; um processo pode ter mais de um

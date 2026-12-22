@@ -32,28 +32,38 @@ export function fraseDuracao(resumo: Duracao[]): string {
   return `${frase}.`
 }
 
-/** Variação das entradas entre o primeiro e o último ano completo do intervalo, por tribunal. */
+/** Variação das entradas na amostra entre o primeiro e o último ano completo do intervalo, por tribunal. */
 export function fraseEntradas(pontos: PontoAno[], anoIncompleto: number | null): string {
   const porTribunal = new Map<string, PontoAno[]>()
   for (const p of pontos) {
     if (anoIncompleto != null && p.ano >= anoIncompleto) continue
     porTribunal.set(p.tribunal, [...(porTribunal.get(p.tribunal) ?? []), p])
   }
-  const partes: string[] = []
+  const variacoes: { verbo: string; valor: string; periodo: string }[] = []
   for (const [tribunal, serie] of porTribunal) {
     const ordenada = [...serie].sort((a, b) => a.ano - b.ano)
     const ini = ordenada[0]
     const fim = ordenada[ordenada.length - 1]
     if (!ini || !fim || ini.ano === fim.ano || ini.n_processos === 0) continue
     const variacao = fim.n_processos / ini.n_processos - 1
-    const verbo = variacao >= 0 ? 'cresceram' : 'caíram'
-    partes.push(
-      `no ${siglaLegivel(tribunal)} as entradas ${verbo} ${formatarPercentual(Math.abs(variacao))} de ${ini.ano} a ${fim.ano}`,
-    )
+    variacoes.push({
+      verbo: variacao >= 0 ? 'cresceram' : 'caíram',
+      valor: `${formatarPercentual(Math.abs(variacao))} no ${siglaLegivel(tribunal)}`,
+      periodo: `de ${ini.ano} a ${fim.ano}`,
+    })
   }
-  if (partes.length === 0) return ''
-  const texto = listar(partes)
-  return `${texto.charAt(0).toUpperCase()}${texto.slice(1)}.`
+  if (variacoes.length === 0) return ''
+  // Verbo e período iguais aos do tribunal vizinho aparecem uma vez só.
+  const partes = variacoes.map(({ verbo, valor, periodo }, i) =>
+    [
+      verbo !== variacoes[i - 1]?.verbo && verbo,
+      valor,
+      periodo !== variacoes[i + 1]?.periodo && periodo,
+    ]
+      .filter(Boolean)
+      .join(' '),
+  )
+  return `Na amostra, as entradas ${listar(partes)}.`
 }
 
 /** Ano em que cada tribunal passou de 90% de processos eletrônicos (se passou). */

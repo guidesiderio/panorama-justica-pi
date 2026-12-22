@@ -146,7 +146,7 @@ function Painel({
       />
       <header className="manchete">
         <p className="sobretitulo">
-          Edição de {formatarData(dados.meta.gerado_em)} · {formatarNumero(total)} processos · fonte: DataJud/CNJ
+          Edição de {formatarData(dados.meta.gerado_em)} · {formatarNumero(total)} processos na amostra · fonte: DataJud/CNJ
         </p>
         <h1>
           Quanto tempo a Justiça <em>do Piauí</em> leva para terminar um processo?

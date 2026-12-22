@@ -89,19 +89,22 @@ export function SecaoOrgaos({ dados, filtros, paleta }: Props) {
       id="orgaos"
       numero={3}
       titulo="Onde os processos se concentram"
-      pergunta="Quais varas e órgãos julgadores recebem mais processos e quais terminam mais rápido."
+      pergunta="Quais varas e órgãos julgadores têm mais processos na amostra de cada tribunal e quais terminam mais rápido."
     >
       <div className="grade-blocos grade-orgaos">
         <Bloco
-          titulo="Tamanho e velocidade de cada órgão julgador"
-          texto="Cada ponto é um órgão: à direita os que mais recebem processos, no alto os mais lentos até a baixa."
+          titulo="Processos na amostra e velocidade de cada órgão julgador"
+          texto="Cada ponto é um órgão: à direita os que têm mais processos na amostra, no alto os mais lentos até a baixa."
           nota="Entram órgãos com ao menos 30 processos na amostra (até 60 por tribunal). Escala horizontal logarítmica. Os filtros de grau, classe e ano não se aplicam a esta seção."
         >
           <Legenda tribunais={filtros.tribunais} paleta={paleta} />
-          <Grafico construir={construirDispersao} rotulo="Dispersão de órgãos julgadores por volume e mediana de duração" alturaMinima={340} />
+          <Grafico construir={construirDispersao} rotulo="Dispersão de órgãos julgadores por processos na amostra e mediana de duração" alturaMinima={340} />
         </Bloco>
 
-        <Bloco titulo={`Ranking de órgãos julgadores (${formatarNumero(lista.length)})`}>
+        <Bloco
+          titulo={`Ranking de órgãos julgadores (${formatarNumero(lista.length)})`}
+          texto="Compare o número de processos só entre órgãos do mesmo tribunal."
+        >
           <div className="tabela-rolagem">
             <table className="ranking">
               <thead>
