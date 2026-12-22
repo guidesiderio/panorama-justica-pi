@@ -72,9 +72,12 @@ export function Sobre({ meta }: { meta: Meta }) {
           <h3>Limitações</h3>
           <ul className="limitacoes">
             <li>
-              <strong>Amostra, não censo, e não sorteada.</strong> A coleta pega os primeiros documentos de cada
-              tribunal na ordem de indexação do DataJud (<code>@timestamp</code>), até um limite. Volumes absolutos
-              não se comparam entre tribunais, e essa ordem pode favorecer processos indexados há mais tempo.
+              <strong>Amostra, não o total.</strong> Com dados reais, a atualização mensal sorteia uma amostra aleatória
+              simples, com semente fixa (2026), de até 50.000 processos por tribunal, ajuizados desde 01/01/2015.
+              Processos em sigilo não estão na API Pública e ficam fora do sorteio. Como o limite é igual para todos,
+              o tamanho da amostra não mostra qual tribunal recebe mais processos, e diferenças pequenas podem ser
+              acaso do sorteio.
+              {meta.dados_sinteticos && ' Os números desta edição são sintéticos e não vieram desse sorteio.'}
             </li>
             <li>
               <strong>Pendentes ficam de fora da duração.</strong> A mediana usa só processos baixados; nos anos

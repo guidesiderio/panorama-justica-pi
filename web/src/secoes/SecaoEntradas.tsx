@@ -118,9 +118,10 @@ export function SecaoEntradas({ dados, filtros, paleta, anoIncompleto }: Props) 
           texto="Contagem de processos da amostra coletada, pelo ano em que entraram."
           nota={
             <>
-              A amostra tem tamanho fixo por tribunal e não é um sorteio: a coleta pega os primeiros documentos na
-              ordem de indexação do DataJud. Volumes não se comparam entre tribunais e a forma da curva pode refletir
-              essa ordem, não só a demanda.{' '}
+              Com dados reais, a atualização mensal sorteia até 50.000 processos por tribunal, ajuizados desde
+              01/01/2015. Como o limite é igual para todos, os volumes não se comparam entre tribunais. A curva mostra
+              como a amostra se divide entre os anos, não o total de processos que entraram.{' '}
+              {dados.meta.dados_sinteticos && 'Os números desta edição são sintéticos e não vieram desse sorteio. '}
               {avisoFiltros(filtros, ['classe'])}
               {anoIncompleto != null && ` O trecho tracejado chega a ${anoIncompleto}, ano ainda incompleto.`}
             </>
